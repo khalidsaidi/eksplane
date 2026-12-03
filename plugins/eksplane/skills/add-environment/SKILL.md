@@ -13,8 +13,8 @@ An environment is configuration, not code: a namespace plus resources in an exis
 4. **Fill in the values.**
    - Set `environment = "<env>"`.
    - Use the same `state_bucket`, `state_region`, `state_key_prefix` and `project_name` as the cluster.
-   - Give each backend its own key: `<state_key_prefix>environments/<component>/<class>/<env>/terraform.tfstate`. A copied key that still names another environment would share and overwrite that environment's state. `check_repo` catches this.
-5. **Check** with `check_repo`. Errors must be zero. Then dry-run:
+   - Give each backend its own key: `<state_key_prefix>environments/<component>/<class>/<env>/terraform.tfstate`. A copied key that still names another environment would share and overwrite that environment's state. `check_tfvars` with the backend content catches this.
+5. **Check** every configured file: run `check_tfvars` with the file's component, its content and its `-backend.hcl` content (it checks the state key too), and `bash aws/terraform/validate_terraform.sh` when Terraform is installed. With the `eksplane-local` plugin, `check_repo` checks the whole checkout at once, including links between files. Errors must be zero. Then dry-run:
 
    ```bash
    bash aws/terraform/deploy_environment.sh --cluster-env <class> --region <region> --environments <env> --dry-run

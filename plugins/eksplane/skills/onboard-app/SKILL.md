@@ -26,6 +26,6 @@ Eksplane supplies the cluster and delivery; the application supplies its image, 
 
    Leave `AUTO` only on the bindings that resolve it: `EKS_CLUSTER_NAME`, `EKS_KUBECTL_ROLE_ARN`, `CLUSTER_REGION`, `ARTIFACT_REGION`, `ECR_REGISTRY`, `NAMESPACE`, `ENVIRONMENT`.
 3. Add `application_secrets` (secret name → Secrets Manager id and key map) and `config_maps` if the app needs them. Secret values live in Secrets Manager; never write them into tfvars.
-4. Run `check_tfvars` (component `environments/app_deploy`) or `check_repo`. It catches mismatched commit, tag or repository between the two projects, misplaced `AUTO`, wrong-region ECR URIs and missing `privileged_mode`.
+4. Run `check_tfvars` (component `environments/app_deploy`, with the backend content). It catches mismatched commit, tag or repository between the two projects, misplaced `AUTO`, wrong-region ECR URIs and missing `privileged_mode`.
 
 Then apply `app_deploy` and run the build and release with the `deploy` skill.

@@ -1,8 +1,19 @@
 {
   "name": "eksplane",
   "description": "Eksplane plugins for agents.",
-  "owner": { "name": "khalidsaidi" },
+  "owner": {
+    "name": "khalidsaidi"
+  },
   "plugins": [
-    { "name": "eksplane", "source": "./plugins/eksplane", "description": "Run the Eksplane AWS/EKS platform with an agent: setup, environments, app onboarding, deploys and plan review, with read-only config and plan checks and guardrails for production." }
+    {
+      "name": "eksplane",
+      "source": "./plugins/eksplane",
+      "description": "Eksplane for AWS: skills to set up the platform, add environments, onboard applications, deploy and review plans, with the read-only Eksplane MCP server for docs, config checks and plan review."
+    },
+    {
+      "name": "eksplane-local",
+      "source": "./plugins/eksplane-local",
+      "description": "Local tools for an Eksplane checkout: checks every config file and the links between them, previews deploy commands, reviews saved plan files, and a Claude Code guard that blocks raw terraform apply/destroy, state surgery, production --execute and reading private keys."
+    }
   ]
 }

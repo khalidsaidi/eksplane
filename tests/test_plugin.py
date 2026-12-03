@@ -13,7 +13,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugins/eksplane"
-GUARD = PLUGIN / "hooks/guard.mjs"
+LOCAL = ROOT / "plugins/eksplane-local"
+GUARD = LOCAL / "hooks/guard.mjs"
 
 
 def guard(tool, value, cwd=ROOT):
@@ -30,23 +31,29 @@ def guard(tool, value, cwd=ROOT):
 
 
 class Manifests(unittest.TestCase):
-    def test_versions_and_server_pin_agree(self):
+    def test_versions_and_servers(self):
         version = re.search(r'^version = "([^"]+)"', (ROOT / "mcp-server/pyproject.toml").read_text(), re.M)[1]
-        for manifest in (PLUGIN / ".claude-plugin/plugin.json", PLUGIN / "plugin.json"):
-            self.assertEqual(json.loads(manifest.read_text())["version"], version, manifest)
-        codex = json.loads((PLUGIN / "mcp.json").read_text())["mcpServers"]["eksplane"]["args"]
+        for plugin in (PLUGIN, LOCAL):
+            for manifest in (plugin / ".claude-plugin/plugin.json", plugin / ".codex-plugin/plugin.json"):
+                self.assertEqual(json.loads(manifest.read_text())["version"], version, manifest)
+            self.assertTrue((plugin / ".claude-plugin/icon.png").is_file())
+        hosted = json.loads((PLUGIN / ".mcp.json").read_text())["mcpServers"]["eksplane"]
+        self.assertEqual(hosted, {"type": "http", "url": "https://eksplane.xyz/mcp"})
+        self.assertFalse(any((PLUGIN / name).exists() for name in ("hooks", "lib", "server.py", "uv.lock")),
+                         "the directory plugin ships no local code")
+        local = json.loads((LOCAL / ".mcp.json").read_text())["mcpServers"]["eksplane-local"]
+        self.assertEqual(local["command"], "uv")
+        self.assertIn("--frozen", local["args"])
+        self.assertEqual(local["args"][-1], "${CLAUDE_PLUGIN_ROOT}/server.py")
+        self.assertTrue((LOCAL / "uv.lock").is_file())
+        codex = json.loads((LOCAL / "codex.mcp.json").read_text())["mcpServers"]["eksplane-local"]["args"]
         self.assertIn(f"git+https://github.com/khalidsaidi/eksplane@v{version}#subdirectory=mcp-server", codex)
-        claude = json.loads((PLUGIN / ".mcp.json").read_text())["mcpServers"]["eksplane"]
-        self.assertEqual(claude["command"], "uv")
-        self.assertIn("--frozen", claude["args"])
-        self.assertEqual(claude["args"][-1], "${CLAUDE_PLUGIN_ROOT}/server.py")
-        self.assertTrue((PLUGIN / "uv.lock").is_file())
         self.assertIn(f"--branch v{version} ", (ROOT / "docs/getting-started.md").read_text())
         self.assertEqual(json.loads((ROOT / "server.json").read_text())["version"], version)
 
     def test_bundled_server_matches_the_source(self):
         source = ROOT / "mcp-server/src/eksplane_mcp"
-        bundled = PLUGIN / "lib/eksplane_mcp"
+        bundled = LOCAL / "lib/eksplane_mcp"
         files = sorted(p.relative_to(source) for p in source.rglob("*") if p.is_file() and "__pycache__" not in p.parts)
         self.assertEqual(files, sorted(p.relative_to(bundled) for p in bundled.rglob("*")
                                        if p.is_file() and "__pycache__" not in p.parts))
@@ -64,8 +71,8 @@ class Manifests(unittest.TestCase):
     def test_marketplaces_point_at_the_plugin(self):
         claude = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text())
         codex = json.loads((ROOT / ".agents/plugins/marketplace.json").read_text())
-        self.assertEqual(claude["plugins"][0]["source"], "./plugins/eksplane")
-        self.assertEqual(codex["plugins"][0]["source"]["path"], "./plugins/eksplane")
+        self.assertEqual([p["source"] for p in claude["plugins"]], ["./plugins/eksplane", "./plugins/eksplane-local"])
+        self.assertEqual([p["source"]["path"] for p in codex["plugins"]], ["./plugins/eksplane", "./plugins/eksplane-local"])
 
 
 class Guard(unittest.TestCase):

@@ -9,15 +9,14 @@ All changes go through the scripts in `aws/terraform/`. Without `--execute` they
 
 ## Infrastructure changes
 
-1. **Check** the configuration with `check_repo`. Errors must be zero.
-2. **Preview** the exact commands with `preview_commands`, or by running the script without `--execute`:
+1. **Check** every configured file: run `check_tfvars` with the file's component, its content and its `-backend.hcl` content (it checks the state key too), and `bash aws/terraform/validate_terraform.sh` when Terraform is installed. With the `eksplane-local` plugin, `check_repo` checks the whole checkout at once, including links between files. Errors must be zero.
+2. **Preview** the exact commands by running the script without `--execute`:
    - `deploy_network.sh --cluster-env <class> --region <region>` (workstation)
    - `deploy_cluster.sh --cluster-env <class> --region <region> [--component <c>]` (bastion)
    - `deploy_environment.sh --cluster-env <class> --region <region> --environments <env> [--component <c>]` (bastion)
 3. **Plan and review.** For anything beyond a first install:
    1. In the component directory, run `terraform plan -out=tfplan` with the previewed `-var-file`/`-var` arguments.
-   2. Save the plan as JSON with `terraform show -json tfplan > tfplan.json`. Don't print that JSON to the screen: it contains values.
-   3. Run `review_plan_file`, and report every destroy or replacement to the user before going further.
+   2. Read it with `terraform show -no-color tfplan`, which masks sensitive values. Use the `review-plan` skill, and report every destroy or replacement to the user before going further.
 4. **Apply.**
    - **non-prod:** once the user approves, run the script with `--execute`.
    - **prod:** the scripts refuse `--execute` without a terminal, and that's intended. Give the user the exact command to run themselves and stop. Never pipe confirmations or fake a terminal.

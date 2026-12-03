@@ -5,7 +5,7 @@ description: Install the Eksplane AWS/EKS platform from a fresh checkout - accou
 
 # Set up Eksplane
 
-Eksplane is installed by an operator with AWS credentials, following `docs/getting-started.md` (sections 1–3). Your job is to prepare and check everything, preview each step, and tell the operator exactly what to run. Read that guide before starting; use the `eksplane` MCP tools (`search_docs`, `describe_inputs`, `check_tfvars`, `check_repo`) to answer questions and check files.
+Eksplane is installed by an operator with AWS credentials, following `docs/getting-started.md` (sections 1–3). Your job is to prepare and check everything, preview each step, and tell the operator exactly what to run. Read that guide before starting; use the `eksplane` MCP tools (`search_docs`, `list_components`, `describe_inputs`, `check_tfvars`) to answer questions and check files.
 
 ## Order
 
@@ -15,8 +15,8 @@ Eksplane is installed by an operator with AWS credentials, following `docs/getti
    - the bucket and lock table in every backend `.hcl`, keeping each file's own `key`;
    - the same `efs_creation_token` in network and storage;
    - exactly two availability zones, and a real admin CIDR instead of `192.0.2.10/32`.
-3. **Check** with `check_repo`. Fix every error, and every placeholder warning in the files you'll apply. Run `bash aws/terraform/validate_terraform.sh` when Terraform is installed.
-4. **Network**, from the workstation. Preview with `bash aws/terraform/deploy_network.sh --cluster-env <class> --region <region>` (or `preview_commands`). The operator adds `--execute`. The network is billable: NAT gateways and Client VPN.
+3. **Check** every configured file: run `check_tfvars` with the file's component, its content and its `-backend.hcl` content (it checks the state key too), and `bash aws/terraform/validate_terraform.sh` when Terraform is installed. With the `eksplane-local` plugin, `check_repo` checks the whole checkout at once, including links between files. Fix every error, and every placeholder warning in the files you'll apply. Network and storage must use the same `efs_creation_token`.
+4. **Network**, from the workstation. Preview with `bash aws/terraform/deploy_network.sh --cluster-env <class> --region <region>`. The operator adds `--execute`. The network is billable: NAT gateways and Client VPN.
 5. **Bastion** (section 3). The operator connects through the VPN, installs the tools, clones the same release tag and copies the git-ignored `.tfvars`/`.hcl` files securely. Never print or paste their contents into chat.
 6. **Cluster**, from the bastion. Preview, then the operator runs `deploy_cluster.sh ... --execute`. Verify with `kubectl get nodes`, `kubectl get pods -A`, `kubectl get storageclass efs-sc`.
 

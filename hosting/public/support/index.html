@@ -36,8 +36,9 @@
     <pre><code>claude mcp add --transport http eksplane https://eksplane.xyz/mcp</code></pre>
     <p><strong>Other MCP clients:</strong></p>
     <pre><code>{"mcpServers": {"eksplane": {"url": "https://eksplane.xyz/mcp"}}}</code></pre>
-    <p>For work inside your Eksplane checkout, install the agent plugin instead. It adds skills, local tools that read your configuration files, and, in Claude Code, a guard against production changes.</p>
+    <p>In Claude Code and Codex, the <code>eksplane</code> plugin adds skills for setup, environments, app onboarding, deploys and plan review, and connects this server. The optional <code>eksplane-local</code> plugin adds tools that read your checkout and, in Claude Code, a guard against production changes.</p>
     <pre><code>/plugin install eksplane --marketplace khalidsaidi/eksplane
+/plugin install eksplane-local --marketplace khalidsaidi/eksplane
 codex plugin marketplace add khalidsaidi/eksplane &amp;&amp; codex plugin add eksplane@eksplane</code></pre>
 
     <h2>Limits</h2>
