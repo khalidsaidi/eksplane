@@ -5,11 +5,11 @@ description: Install the Eksplane AWS/EKS platform from a fresh checkout - accou
 
 # Set up Eksplane
 
-Eksplane is installed by an operator with AWS credentials, following `docs/getting-started.md` (sections 1–3). Your job is to prepare and check everything, preview each step, and tell the operator exactly what to run. Read that guide before starting; use the `eksplane` MCP tools (`search_docs`, `list_components`, `describe_inputs`, `check_tfvars`) to answer questions and check files.
+Eksplane is installed by an operator signed in to their AWS account, following `docs/getting-started.md` (sections 1–3). Your job is to prepare and check everything, preview each step, and tell the operator exactly what to run. Read that guide before starting; use the `eksplane` MCP tools (`search_docs`, `list_components`, `describe_inputs`, `check_tfvars`) to answer questions and check files.
 
 ## Order
 
-1. **Prerequisites** (section 1). Confirm `terraform` ≥ 1.7, `aws`, `kubectl`, `jq`, `helm` ≥ 3.12 and `aws sts get-caller-identity`. The operator creates the S3 state bucket, the DynamoDB lock table (key `LockID`), the bastion instance profile and key pair, and picks a Route 53 zone and VPN hostname. These are outside Eksplane's state.
+1. **Prerequisites** (section 1). Confirm `terraform` ≥ 1.7, `aws`, `kubectl`, `jq` and `helm` ≥ 3.12 are installed, and ask the operator to confirm they are signed in to the intended AWS account. The operator creates the S3 state bucket, the DynamoDB lock table (key `LockID`), the bastion instance profile and key pair, and picks a Route 53 zone and VPN hostname. These are outside Eksplane's state.
 2. **Cluster configuration** (section 2). Copy the five cluster `.example` pairs for the chosen class and region with `cp -n` (never overwrite configured files). Then fill in:
    - the same `state_bucket`, `state_region`, `state_key_prefix` (`<region>/`) and `project_name` in every `.tfvars`;
    - the bucket and lock table in every backend `.hcl`, keeping each file's own `key`;
