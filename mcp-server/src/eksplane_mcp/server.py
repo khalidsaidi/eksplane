@@ -19,7 +19,9 @@ from pydantic import Field
 from . import core
 from .core import InputError
 
-READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
+def read_only(title):
+    return ToolAnnotations(title=title, read_only_hint=True, destructive_hint=False, idempotent_hint=True,
+                           open_world_hint=False)
 INSTRUCTIONS = """Eksplane is an opinionated AWS/EKS platform delivered as Terraform roots, deploy scripts and
 CodeBuild/Helm delivery recipes (https://github.com/khalidsaidi/eksplane). These tools explain it and check
 configuration and plans. They are read-only: they never apply changes, call AWS or read Terraform state.
@@ -54,24 +56,24 @@ def build_server(local: bool) -> MCPServer:
         version=core.contracts()["version"],
     )
 
-    @server.tool(title="Search Eksplane docs", annotations=READ_ONLY)
+    @server.tool(title="Search Eksplane docs", annotations=read_only("Search Eksplane docs"))
     def search_docs(query: Annotated[str, Field(description="Words to search for, e.g. 'bastion kubeconfig'")],
                     limit: Annotated[int, Field(ge=1, le=10)] = 5) -> dict:
         """Search the Eksplane README and docs. Returns matching sections with links."""
         return _result(core.search_docs, query, limit)
 
-    @server.tool(title="List Eksplane components", annotations=READ_ONLY)
+    @server.tool(title="List Eksplane components", annotations=read_only("List Eksplane components"))
     def list_components() -> dict:
         """List the nine Terraform components with apply order, config path, backend path and state key."""
         return core.list_components()
 
-    @server.tool(title="Describe component inputs", annotations=READ_ONLY)
+    @server.tool(title="Describe component inputs", annotations=read_only("Describe component inputs"))
     def describe_inputs(component: Annotated[str, Field(description="e.g. clusters/network or environments/app_deploy")],
                         names: Annotated[list[str] | None, Field(description="Input names; omit for all")] = None) -> dict:
         """Describe a component's Terraform inputs: type, default, whether required, and validation rules."""
         return _result(core.describe_inputs, component, names)
 
-    @server.tool(title="Check a tfvars file", annotations=READ_ONLY)
+    @server.tool(title="Check a tfvars file", annotations=read_only("Check a tfvars file"))
     def check_tfvars(component: Annotated[str, Field(description="e.g. clusters/network or environments/app_deploy")],
                      content: Annotated[str, Field(description="The .tfvars file content")],
                      cluster_class: Annotated[str | None, Field(description="Target cluster class, e.g. non-prod")] = None,
@@ -82,30 +84,30 @@ def build_server(local: bool) -> MCPServer:
         validation rules, leftover example placeholders, CodeBuild project pairing and the backend state key."""
         return _result(core.check_tfvars, component, content, cluster_class, environment, region, backend_content)
 
-    @server.tool(title="Check workload chart values", annotations=READ_ONLY)
+    @server.tool(title="Check workload chart values", annotations=read_only("Check workload chart values"))
     def check_chart_values(content: Annotated[str, Field(description="values YAML for the workload chart")]) -> dict:
         """Validate Helm values for Eksplane's workload chart against its JSON schema."""
         return _result(core.check_chart_values, content)
 
-    @server.tool(title="Review a Terraform plan", annotations=READ_ONLY)
+    @server.tool(title="Review a Terraform plan", annotations=read_only("Review a Terraform plan"))
     def review_plan(plan_json: Annotated[str, Field(description="Output of terraform show -json <planfile>")]) -> dict:
         """Summarize a Terraform plan and flag destroys and replacements of stateful or shared resources.
         Returns addresses, types and actions only, never values."""
         return _result(core.review_plan, plan_json)
 
-    @server.tool(title="Eksplane release", annotations=READ_ONLY)
+    @server.tool(title="Eksplane release", annotations=read_only("Eksplane release"))
     def release_info() -> dict:
         """The Eksplane version these tools describe, how to clone it, and tool requirements."""
         return core.release_info()
 
     if local:
-        @server.tool(title="Check an Eksplane checkout", annotations=READ_ONLY)
+        @server.tool(title="Check an Eksplane checkout", annotations=read_only("Check an Eksplane checkout"))
         def check_repo(path: Annotated[str, Field(description="Path inside the Eksplane checkout")] = ".") -> dict:
             """Check every real (non-example) tfvars and backend file in a checkout, and the links between them:
             unique state keys, matching state settings per cluster, and the EFS token shared by network and storage."""
             return _result(check_checkout, path)
 
-        @server.tool(title="Preview deploy commands", annotations=READ_ONLY)
+        @server.tool(title="Preview deploy commands", annotations=read_only("Preview deploy commands"))
         def preview_commands(
                 script: Literal["network", "cluster", "environment"],
                 cluster_class: Annotated[str, Field(description="e.g. non-prod or prod")],
@@ -117,7 +119,7 @@ def build_server(local: bool) -> MCPServer:
             """Show the commands a deploy script would run, without running them (no --execute)."""
             return _result(preview, script, cluster_class, region, environments, component, destroy, path)
 
-        @server.tool(title="Review a saved plan file", annotations=READ_ONLY)
+        @server.tool(title="Review a saved plan file", annotations=read_only("Review a saved plan file"))
         def review_plan_file(path: Annotated[str, Field(description="A JSON file from terraform show -json <planfile>")]) -> dict:
             """Read a saved plan JSON file and review it like review_plan."""
             def read():

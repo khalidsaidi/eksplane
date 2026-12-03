@@ -215,6 +215,7 @@ class Protocol(unittest.TestCase):
         for tool in local:
             with self.subTest(tool=tool.name):
                 self.assertTrue(tool.title)
+                self.assertEqual(tool.annotations.title, tool.title)
                 self.assertTrue(tool.annotations.read_only_hint)
                 self.assertFalse(tool.annotations.destructive_hint)
                 self.assertFalse(tool.annotations.open_world_hint)
