@@ -25,7 +25,7 @@
     "com.openai": {
       "interface": {
         "displayName": "Eksplane",
-        "shortDescription": "Check and explain an Eksplane EKS setup",
+        "shortDescription": "Check and explain Eksplane",
         "longDescription": "Eksplane is an open-source, opinionated AWS/EKS application platform: Terraform roots, deploy scripts and CodeBuild/Helm delivery recipes that operators run in their own AWS accounts.\n\nThis plugin helps people who run it. Ask how the platform fits together and get answers from its documentation, with links. Ask what a component's inputs mean and get their types, defaults and validation rules. Paste a tfvars file and it checks it against Eksplane's contract: unknown or missing inputs, wrong types, the platform's validation rules, placeholders left from the examples, mismatched build and release projects, and state keys that would collide. Paste Helm values and it checks them against the workload chart's schema. Paste a Terraform plan (terraform show -json) and it lists what would be destroyed or replaced, and what that does to workloads and data, without repeating any values.\n\nIt is read-only: it cannot reach your AWS accounts, change infrastructure or read Terraform state. Changes are made by the operator with Eksplane's scripts. Limits: checks cover Eksplane's own contract, not AWS provider rules; inputs up to 5 MB; 120 requests a minute per client. Don't paste secrets.",
         "developerName": "Eksplane",
         "category": "Developer Tools",
