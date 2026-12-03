@@ -1,4 +1,4 @@
-# Install Prodplane and deploy your application
+# Install Eksplane and deploy your application
 
 This guide installs the non-production platform in `us-west-2`, creates the `dev` environment, and builds and releases your application. It provisions real, billable AWS resources, including EKS, EC2, NAT gateways and Client VPN.
 
@@ -27,13 +27,13 @@ Use an AWS identity authorized to provision the resources listed in [Terraform c
 Install Git, Bash, Terraform 1.7+, AWS CLI v2, kubectl compatible with your chosen EKS version, jq and Helm 3.12+. The machine running cluster and environment operations needs connectivity to the private EKS endpoint; this guide uses the bastion created by the network component.
 
 ```bash
-git clone --branch v0.1.0 --depth 1 https://github.com/khalidsaidi/prodplane.git
-cd prodplane
+git clone --branch v0.2.0 --depth 1 https://github.com/khalidsaidi/eksplane.git
+cd eksplane
 export AWS_REGION=us-west-2
 aws sts get-caller-identity
 ```
 
-Keep the checkout at this version on both your workstation and the bastion. Unless stated otherwise, commands below run from the Prodplane repository root.
+Keep the checkout at this version on both your workstation and the bastion. Unless stated otherwise, commands below run from the Eksplane repository root.
 
 Prepare these account resources before applying the platform:
 
@@ -46,7 +46,7 @@ Prepare these account resources before applying the platform:
 | DNS | An existing Route 53 hosted zone and an unused hostname within it for the VPN endpoint. |
 | Node SSH public key | A raw OpenSSH public-key file stored in Secrets Manager as `non-prod-eks-ssh-public-key`; the security component registers the EC2 key pair from it. |
 
-The supplied backend files use DynamoDB locking. See the [Terraform S3 backend documentation](https://developer.hashicorp.com/terraform/language/backend/s3) for backend permissions and setup. These backend resources are account prerequisites, outside Prodplane's nine component states.
+The supplied backend files use DynamoDB locking. See the [Terraform S3 backend documentation](https://developer.hashicorp.com/terraform/language/backend/s3) for backend permissions and setup. These backend resources are account prerequisites, outside Eksplane's nine component states.
 
 Store the node **public** key with the supplied helper, replacing the file path:
 
@@ -68,7 +68,7 @@ for component in network security eks storage eks_addons; do
 done
 ```
 
-Edit each copied file. Keep `cluster_environment = "non-prod"`, `aws_region = "us-west-2"`, and a consistent `project_name` across components. This walkthrough uses `project_name = "prodplane"`.
+Edit each copied file. Keep `cluster_environment = "non-prod"`, `aws_region = "us-west-2"`, and a consistent `project_name` across components. This walkthrough uses `project_name = "eksplane"`.
 
 In every backend `.hcl`, set your bucket and lock table. Keep the supplied component-specific `key` and `region`. In every `.tfvars`, set the same `state_bucket`, `state_region = "us-west-2"`, and `state_key_prefix = "us-west-2/"`. The keys connect independent components through remote state; each component must retain its own key.
 
@@ -96,14 +96,14 @@ Review the Terraform plan and confirm the apply. Locate the `non-prod-bastion` i
 
 ## 3. Provision the private cluster
 
-On the bastion, install the operator tools, clone the same `v0.1.0` checkout, and configure the authorized AWS identity. Securely transfer the configured `.tfvars` and backend `.hcl` pairs, or recreate the same values there. These files are Git-ignored: cloning alone does not supply them. Do not copy Terraform's `.terraform` directories or workstation credential files.
+On the bastion, install the operator tools, clone the same `v0.2.0` checkout, and configure the authorized AWS identity. Securely transfer the configured `.tfvars` and backend `.hcl` pairs, or recreate the same values there. These files are Git-ignored: cloning alone does not supply them. Do not copy Terraform's `.terraform` directories or workstation credential files.
 
-From the bastion's Prodplane checkout:
+From the bastion's Eksplane checkout:
 
 ```bash
 export AWS_REGION=us-west-2
 mkdir -p "$HOME/.kube"
-export KUBECONFIG="$HOME/.kube/prodplane-non-prod-us-west-2"
+export KUBECONFIG="$HOME/.kube/eksplane-non-prod-us-west-2"
 aws sts get-caller-identity
 bash aws/terraform/deploy_cluster.sh --cluster-env non-prod --region us-west-2
 bash aws/terraform/deploy_cluster.sh --cluster-env non-prod --region us-west-2 --execute
@@ -134,7 +134,7 @@ application/
 
 The build recipe uses `Dockerfile` at the repository root by default; `DOCKERFILE` and `BUILD_CONTEXT` can select other paths. The release recipe expects chart inputs named `image.repository` and `image.tag`.
 
-To use Prodplane's optional chart, copy it into your application checkout **on your development workstation**:
+To use Eksplane's optional chart, copy it into your application checkout **on your development workstation**:
 
 ```bash
 mkdir -p /absolute/path/to/application/charts
@@ -157,7 +157,7 @@ readinessProbe:
 
 Replace the port and health path with your application's actual interface. Add its required environment variables, secrets, resources and storage settings; see the [chart documentation](../deployment/charts/workload/README.md). The release job supplies the image coordinates. This first release uses a private ClusterIP Service; ingress is configured separately below.
 
-Commit and push the Dockerfile, chart and values to the application repository. Record the full source commit and choose a unique image tag for it. Both CodeBuild projects must use that commit and tag. Authorize [CodeBuild's GitHub source access](https://docs.aws.amazon.com/codebuild/latest/userguide/access-tokens-github.html) in this AWS account and region before starting builds; Prodplane does not create source credentials.
+Commit and push the Dockerfile, chart and values to the application repository. Record the full source commit and choose a unique image tag for it. Both CodeBuild projects must use that commit and tag. Authorize [CodeBuild's GitHub source access](https://docs.aws.amazon.com/codebuild/latest/userguide/access-tokens-github.html) in this AWS account and region before starting builds; Eksplane does not create source credentials.
 
 On the operator host, create your ECR repository (this example uses `example`; replace it with your application name):
 
@@ -193,7 +193,7 @@ In the copied `.tfvars`, **replace** `codebuild_projects = {}` with the map from
 | `RELEASE_NAME` | Your application name; commands below use `example` |
 | `HELM_CHART`, `HELM_VALUES_FILE` | `charts/workload`, `deploy.values.yaml` in your application repository |
 
-Leave the example's `AUTO` values in place; Prodplane resolves the cluster, role, region and namespace from the selected environment. The runner images are build tools, distinct from the application image being built. Make them pullable by CodeBuild and check their tool versions before use.
+Leave the example's `AUTO` values in place; Eksplane resolves the cluster, role, region and namespace from the selected environment. The runner images are build tools, distinct from the application image being built. Make them pullable by CodeBuild and check their tool versions before use.
 
 If the application needs platform-managed secrets or ConfigMaps, supply `application_secrets` and `config_maps` now using the [configuration contracts](configuration-contracts.md). Empty maps are appropriate only when the application needs neither. Optional caches, storage claims and event routes use their own [environment components](../aws/terraform/README.md).
 

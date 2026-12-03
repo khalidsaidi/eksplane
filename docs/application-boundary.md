@@ -1,6 +1,6 @@
 # Platform and application boundary
 
-Prodplane provides the shared AWS/EKS infrastructure and deployment mechanisms. Applications supply their services, runtime requirements and business behavior.
+Eksplane provides the shared AWS/EKS infrastructure and deployment mechanisms. Applications supply their services, runtime requirements and business behavior.
 
 The platform owns VPC/EKS infrastructure, IAM for platform operations, shared storage capability, cluster add-ons and logging, environment namespaces, configured build projects and event routing. It also offers an optional workload chart and pipeline recipes.
 

@@ -499,7 +499,7 @@ if [ "$INTERACTIVE" = true ]; then
   done
 
   # Environment selection
-  read -r -a ENVIRONMENT_OPTIONS <<< "${PRODPLANE_ENVIRONMENTS:-dev staging prod demo dev-recovery prod-recovery}"
+  read -r -a ENVIRONMENT_OPTIONS <<< "${EKSPLANE_ENVIRONMENTS:-${PRODPLANE_ENVIRONMENTS:-dev staging prod demo dev-recovery prod-recovery}}"
   AVAILABLE_ENVIRONMENTS=("${ENVIRONMENT_OPTIONS[@]}" "all")
   SELECTED_ENVIRONMENTS=()
 
@@ -540,7 +540,7 @@ if [ "$INTERACTIVE" = true ]; then
 
   # Region selection
   echo "Select region:"
-  read -r -a REGION_OPTIONS <<< "${PRODPLANE_REGIONS:-us-east-1 us-west-2 eu-west-1}"
+  read -r -a REGION_OPTIONS <<< "${EKSPLANE_REGIONS:-${PRODPLANE_REGIONS:-us-east-1 us-west-2 eu-west-1}}"
   select REGION in "${REGION_OPTIONS[@]}"; do
     if [ -n "$REGION" ]; then
       break

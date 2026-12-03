@@ -2,7 +2,7 @@
 aws_region = "us-east-1"
 environment = "staging"
 cluster_environment = "non-prod"
-project_name = "prodplane"
+project_name = "eksplane"
 state_bucket = "REPLACE_WITH_STATE_BUCKET"
 state_region = "us-east-1"
 state_key_prefix = "us-east-1/"

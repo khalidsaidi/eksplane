@@ -1,21 +1,21 @@
-# Prodplane
+# Eksplane
 
 **Your path to production.**
 
-Prodplane delivers one opinionated AWS/EKS system for running applications: a two-zone network with private worker nodes, VPN/bastion access, CodeBuild delivery, EFS storage, an AWS load balancer controller and container logging. Applications supply their code and runtime requirements; the platform supplies this architecture.
+Eksplane delivers one opinionated AWS/EKS system for running applications: a two-zone network with private worker nodes, VPN/bastion access, CodeBuild delivery, EFS storage, an AWS load balancer controller and container logging. Applications supply their code and runtime requirements; the platform supplies this architecture.
 
 The same Terraform roots, scripts and delivery recipes serve every environment. Configuration selects the cluster, region, environment settings and requested resources. Trusted operators use those inputs to provision and operate the system.
 
-**[Get started: install the platform and deploy your application](docs/getting-started.md)** · [Releases](https://github.com/khalidsaidi/prodplane/releases) · [Apache-2.0 license](LICENSE)
+**[Get started: install the platform and deploy your application](docs/getting-started.md)** · [Releases](https://github.com/khalidsaidi/eksplane/releases) · [Apache-2.0 license](LICENSE)
 
 ## One system, environments defined by configuration
 
-**The architecture is fixed; the environment inventory is configurable.** Prodplane's standard lifecycle names are `sandbox`, `dev`, `test`, `staging` and `prod`, following AWS's environment terminology. Use `demo` for demonstrations and `<environment>-recovery` for recovery targets. Provision the environments you need through configuration; the Terraform roots, scripts and delivery recipes remain shared.
+**The architecture is fixed; the environment inventory is configurable.** Eksplane's standard lifecycle names are `sandbox`, `dev`, `test`, `staging` and `prod`, following AWS's environment terminology. Use `demo` for demonstrations and `<environment>-recovery` for recovery targets. Provision the environments you need through configuration; the Terraform roots, scripts and delivery recipes remain shared.
 
 Production and non-production have separate clusters. Application environments such as `dev`, `demo` and `staging` share the selected non-production cluster, each with its own namespace and environment resources. For example, in `us-east-1`:
 
 ```text
-SAME PRODPLANE IMPLEMENTATION: Terraform roots + scripts + recipes
+SAME EKSPLANE IMPLEMENTATION: Terraform roots + scripts + recipes
     |
     +-- non-prod cluster config --> Non-production VPC + EKS
     |       |
@@ -83,7 +83,7 @@ State key:  us-west-2/environments/app_deploy/prod/prod-recovery/terraform.tfsta
 
 The filenames repeat `<cluster-class>-<environment>-<region>`; the supplied state-key convention starts with the region and includes the component. Both identify the same target. Each other component owns its own state key for that target.
 
-For a new environment, supply matching configuration and distinct backend keys for its selected components, pointing shared-state inputs at the intended cluster. Select it with `--environments test`, for example; `PRODPLANE_ENVIRONMENTS` also lets you set the interactive menu choices. This changes the configured targets without changing the system implementation.
+For a new environment, supply matching configuration and distinct backend keys for its selected components, pointing shared-state inputs at the intended cluster. Select it with `--environments test`, for example; `EKSPLANE_ENVIRONMENTS` also lets you set the interactive menu choices. This changes the configured targets without changing the system implementation.
 
 The naming convention uses recognizable lifecycle terms from [AWS Prescriptive Guidance](https://docs.aws.amazon.com/prescriptive-guidance/latest/choosing-git-branch-approach/understanding-the-dev-ops-environments.html), lowercase identifiers and hyphens. Recovery names put the environment first and its purpose second, so `dev` / `dev-recovery` and `prod` / `prod-recovery` stay visibly related.
 
@@ -98,11 +98,11 @@ The naming convention uses recognizable lifecycle terms from [AWS Prescriptive G
 | `dev-recovery` | Recovery of the development environment | Recovery | Yes |
 | `prod-recovery` | Recovery of the production environment | Recovery | Yes |
 
-The supplied inventory contains six names; `sandbox` and `test` can be added with the same configuration structure. `<environment>-recovery` is Prodplane's naming convention using AWS's [recovery environment terminology](https://docs.aws.amazon.com/drs/latest/userguide/preparing-failover.html). These names identify purpose; they do not select a replication or failover strategy. Cluster classes remain `non-prod` and `prod`, which also select platform policies and production confirmations.
+The supplied inventory contains six names; `sandbox` and `test` can be added with the same configuration structure. `<environment>-recovery` is Eksplane's naming convention using AWS's [recovery environment terminology](https://docs.aws.amazon.com/drs/latest/userguide/preparing-failover.html). These names identify purpose; they do not select a replication or failover strategy. Cluster classes remain `non-prod` and `prod`, which also select platform policies and production confirmations.
 
 For [staging](https://docs.aws.amazon.com/prescriptive-guidance/latest/choosing-git-branch-approach/staging-environment.html), configure application dependencies, access, data characteristics and capacity to represent the production conditions being validated, and deploy the already-tested image. The example supplies the target configuration; its name alone does not establish production parity or a release gate.
 
-## What Prodplane produces
+## What Eksplane produces
 
 This is the logical layout of one cluster installation. Production and non-production use separate installations. Application workloads, build projects, ingress, caches and event routes appear when configured.
 
@@ -119,7 +119,7 @@ Application repository
 EKS worker nodes ------------ pull image ----> ECR repository
 ```
 
-Both CodeBuild jobs connect to the VPC's private subnets. The release job uses the selected image reference and deploys the chart; worker nodes pull the image. Start the release after a successful build, manually or through explicitly configured event routing. Publishing an image alone does not trigger deployment. The application repository and ECR repository are supplied separately; Prodplane includes an ECR creation tool.
+Both CodeBuild jobs connect to the VPC's private subnets. The release job uses the selected image reference and deploys the chart; worker nodes pull the image. Start the release after a successful build, manually or through explicitly configured event routing. Publishing an image alone does not trigger deployment. The application repository and ECR repository are supplied separately; Eksplane includes an ECR creation tool.
 
 ```text
 +------------------------------ AWS REGION ------------------------------+
@@ -163,7 +163,7 @@ Both CodeBuild jobs connect to the VPC's private subnets. The release job uses t
 +------------------------------------------------------------------------+
 ```
 
-Prodplane provisions the shared system and the requested environment resources. Applications supply their images, charts and runtime requirements. An environment with empty application maps creates its namespace without application workloads.
+Eksplane provisions the shared system and the requested environment resources. Applications supply their images, charts and runtime requirements. An environment with empty application maps creates its namespace without application workloads.
 
 ## Structure
 
@@ -205,7 +205,7 @@ bash aws/terraform/deploy_cluster.sh --help
 bash aws/terraform/deploy_environment.sh --help
 ```
 
-The entry points preview commands unless execution is selected. Environment selection supports `--environments dev,demo`. `PRODPLANE_REGIONS` and `PRODPLANE_ENVIRONMENTS` set interactive choices.
+The entry points preview commands unless execution is selected. Environment selection supports `--environments dev,demo`. `EKSPLANE_REGIONS` and `EKSPLANE_ENVIRONMENTS` set interactive choices; the former `PRODPLANE_REGIONS` and `PRODPLANE_ENVIRONMENTS` names are still read.
 
 Use Terraform 1.7+, Bash, AWS CLI, kubectl and jq for infrastructure operations. Build runners need the tools used by their selected recipe. The image recipe requires Docker and AWS CLI; the deployment recipe requires AWS CLI and Helm 3.12+. The caller supplies the runner image.
 
@@ -223,4 +223,4 @@ Each component uses independent Terraform state.
 
 ## License
 
-Prodplane is licensed under [Apache-2.0](LICENSE). The bundled AWS Load Balancer Controller policy retains its [upstream attribution and license](aws/terraform/clusters/eks_addons/policies/README.md).
+Eksplane is licensed under [Apache-2.0](LICENSE). The bundled AWS Load Balancer Controller policy retains its [upstream attribution and license](aws/terraform/clusters/eks_addons/policies/README.md).

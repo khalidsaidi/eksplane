@@ -37,7 +37,7 @@ run "caller_cache" {
     }
   }
   assert {
-    condition     = aws_ssm_parameter.redis_endpoint_master["sessions"].name == "/prodplane/team-a/redis/sessions/primary"
+    condition     = aws_ssm_parameter.redis_endpoint_master["sessions"].name == "/eksplane/team-a/redis/sessions/primary"
     error_message = "Endpoint publication must follow arbitrary caller cache keys."
   }
   assert {

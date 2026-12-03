@@ -6,8 +6,8 @@ phases:
     commands:
       - |
         set -euo pipefail
-        mkdir -p .prodplane-build
-        for receipt in .prodplane-build/image.json .prodplane-build/image.json.tmp; do
+        mkdir -p .eksplane-build
+        for receipt in .eksplane-build/image.json .eksplane-build/image.json.tmp; do
           if [[ -e "$receipt" || -L "$receipt" ]]; then rm -- "$receipt"; fi
         done
         : "${IMAGE_REPOSITORY:?Set the complete ECR repository URI}"
@@ -53,9 +53,9 @@ phases:
         set -euo pipefail
         test "${CODEBUILD_BUILD_SUCCEEDING:-0}" = "1"
         docker push "$IMAGE_REPOSITORY:$IMAGE_TAG"
-        printf '{"image":"%s"}\n' "$IMAGE_REPOSITORY:$IMAGE_TAG" > .prodplane-build/image.json.tmp
-        mv -- .prodplane-build/image.json.tmp .prodplane-build/image.json
+        printf '{"image":"%s"}\n' "$IMAGE_REPOSITORY:$IMAGE_TAG" > .eksplane-build/image.json.tmp
+        mv -- .eksplane-build/image.json.tmp .eksplane-build/image.json
 artifacts:
-  base-directory: .prodplane-build
+  base-directory: .eksplane-build
   files:
     - image.json

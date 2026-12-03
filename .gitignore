@@ -42,8 +42,8 @@ node_modules/
 __pycache__/
 *.pyc
 .venv/
-.prodplane/
-.prodplane-build/
+.eksplane/
+.eksplane-build/
 .pytest_cache/
 .coverage
 *.local.json
