@@ -1,8 +1,7 @@
 {
-  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "eksplane",
+  "name": "eksplane-local",
+  "description": "Local tools for an Eksplane checkout: checks every config file and the links between them, previews deploy commands, reviews saved plan files, and a Claude Code guard that blocks raw terraform apply/destroy, state surgery, production --execute and reading private keys.",
   "version": "0.3.0",
-  "description": "Run the Eksplane AWS/EKS platform with an agent: setup, environments, app onboarding, deploys and plan review, with read-only config and plan checks and guardrails for production.",
   "author": {
     "name": "Eksplane",
     "url": "https://eksplane.xyz"
@@ -19,5 +18,5 @@
     "helm",
     "mcp"
   ],
-  "icon": "./assets/icon.png"
+  "mcpServers": "./codex.mcp.json"
 }

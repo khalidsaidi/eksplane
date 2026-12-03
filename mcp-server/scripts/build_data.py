@@ -2,7 +2,7 @@
 
 Reads the repository's Terraform roots, chart schema and docs and writes
 src/eksplane_mcp/data/{contracts,docs}.json, then copies the package into the plugin
-(plugins/eksplane/lib). Run from anywhere:
+(plugins/eksplane-local/lib). Run from anywhere:
 
     python mcp-server/scripts/build_data.py [--check]
 
@@ -148,7 +148,7 @@ def main():
             path.write_text(text)
     if not check:
         import shutil
-        bundled = ROOT / "plugins/eksplane/lib/eksplane_mcp"
+        bundled = ROOT / "plugins/eksplane-local/lib/eksplane_mcp"
         shutil.rmtree(bundled, ignore_errors=True)
         shutil.copytree(DATA.parent, bundled, ignore=shutil.ignore_patterns("__pycache__"))
     if stale:

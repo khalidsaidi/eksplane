@@ -1,7 +1,7 @@
 {
   "name": "eksplane",
+  "description": "Eksplane for AWS: skills to set up the platform, add environments, onboard applications, deploy and review plans, with the read-only Eksplane MCP server for docs, config checks and plan review.",
   "version": "0.3.0",
-  "description": "Run the Eksplane AWS/EKS platform with an agent: setup, environments, app onboarding, deploys and plan review, with read-only config and plan checks and guardrails for production.",
   "author": {
     "name": "Eksplane",
     "url": "https://eksplane.xyz"

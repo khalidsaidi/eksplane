@@ -4,7 +4,7 @@ Read-only tools for [Eksplane](https://github.com/khalidsaidi/eksplane), the opi
 
 ## Use it
 
-Local (adds tools that read your Eksplane checkout):
+Local (adds tools that read your Eksplane checkout; the `eksplane-local` plugin bundles this):
 
 ```bash
 uvx eksplane-mcp

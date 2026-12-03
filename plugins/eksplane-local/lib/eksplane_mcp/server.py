@@ -212,7 +212,9 @@ def preview(script, cluster_class, region, environments=None, component=None, de
         args += ["--component", component]
     if destroy:
         args.append("--destroy")
-    env = {k: v for k, v in os.environ.items() if not k.startswith("AWS_")} | {"DEBUG": "false"}
+    # Only what the preview needs: no cloud credentials or other secrets reach the script.
+    env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", "TERM", "EKSPLANE_REGIONS", "EKSPLANE_ENVIRONMENTS")
+           if k in os.environ} | {"DEBUG": "false"}
     try:
         run = subprocess.run(args, cwd=root, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                              timeout=60)

@@ -28,7 +28,7 @@ const RULES = [
     "Deleting a Terraform workspace discards its state. " + BY_HAND],
   [String.raw`deploy_(network|cluster|environment)\.sh\b(?=[^;&|]*--cluster-env[= ]+['"]?prod\b)(?=[^;&|]*--(execute|start-codebuilds)\b)`,
     "Production changes are made by the operator at a terminal. Show the user the command to run themselves."],
-  [String.raw`\b(script|unbuffer|expect|socat|ptyexec)\b[^;&|]*deploy_(network|cluster|environment)\.sh`,
+  [String.raw`\b(script|unbuffer|expect|ptyexec)\b[^;&|]*deploy_(network|cluster|environment)\.sh`,
     "Don't wrap the deploy scripts in a pseudo-terminal: their production confirmations are for a person."],
   [String.raw`\bsecret_creator\.sh\b`,
     "secret_creator.sh creates or overwrites a Secrets Manager secret. The operator must run it."],

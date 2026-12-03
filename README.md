@@ -215,12 +215,16 @@ Each component uses independent Terraform state.
 
 ## Use Eksplane with an AI agent
 
-The Eksplane plugin teaches coding agents to set up the platform, add environments, onboard applications, deploy and review plans. Its [MCP server](mcp-server/README.md) checks configuration, chart values and Terraform plans, and is read-only: it never applies changes, calls AWS or reads state. Production `--execute` runs stay with the operator at a terminal.
+Two plugins, for Claude Code and Codex:
+
+- **`eksplane`** teaches agents to set up the platform, add environments, onboard applications, deploy and review plans, and connects the hosted, read-only [Eksplane MCP server](mcp-server/README.md) (`https://eksplane.xyz/mcp`). That server explains the docs and component inputs and checks tfvars, chart values and plans. It never applies changes, calls AWS or reads state.
+- **`eksplane-local`** (optional) adds tools that read your checkout: checks every configured file and the links between them, previews deploy commands, and reviews saved plan files. In Claude Code it also adds a guard that blocks raw `terraform apply`/`destroy`, state surgery, production `--execute` and reading private keys or VPN profiles. It needs [uv](https://docs.astral.sh/uv/) and Node.
 
 Claude Code:
 
 ```text
 /plugin install eksplane --marketplace khalidsaidi/eksplane
+/plugin install eksplane-local --marketplace khalidsaidi/eksplane
 ```
 
 Codex:
@@ -228,9 +232,10 @@ Codex:
 ```bash
 codex plugin marketplace add khalidsaidi/eksplane
 codex plugin add eksplane@eksplane
+codex plugin add eksplane-local@eksplane
 ```
 
-In Claude Code the plugin also adds a guard. Inside an Eksplane checkout it blocks raw `terraform apply`/`destroy`, state surgery, production `--execute` and reading private keys or VPN profiles. The MCP server needs [uv](https://docs.astral.sh/uv/).
+Production `--execute` runs stay with the operator at a terminal, with or without the plugins.
 
 ## References
 

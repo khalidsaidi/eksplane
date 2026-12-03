@@ -1,0 +1,21 @@
+{
+  "name": "eksplane-local",
+  "description": "Local tools for an Eksplane checkout: checks every config file and the links between them, previews deploy commands, reviews saved plan files, and a Claude Code guard that blocks raw terraform apply/destroy, state surgery, production --execute and reading private keys.",
+  "version": "0.3.0",
+  "author": {
+    "name": "Eksplane",
+    "url": "https://eksplane.xyz"
+  },
+  "homepage": "https://eksplane.xyz",
+  "repository": "https://github.com/khalidsaidi/eksplane",
+  "license": "Apache-2.0",
+  "keywords": [
+    "eks",
+    "terraform",
+    "kubernetes",
+    "platform-engineering",
+    "codebuild",
+    "helm",
+    "mcp"
+  ]
+}
