@@ -169,7 +169,7 @@ if [ "$INTERACTIVE" = true ]; then
 
   # Region selection
   echo "Select region:"
-  read -r -a REGION_OPTIONS <<< "${PRODPLANE_REGIONS:-us-east-1 us-west-2 eu-west-1}"
+  read -r -a REGION_OPTIONS <<< "${EKSPLANE_REGIONS:-${PRODPLANE_REGIONS:-us-east-1 us-west-2 eu-west-1}}"
   select REGION in "${REGION_OPTIONS[@]}"; do
     if [ -n "$REGION" ]; then
       break

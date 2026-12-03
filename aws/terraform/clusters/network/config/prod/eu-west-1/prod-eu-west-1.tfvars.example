@@ -26,7 +26,7 @@ vpn_users = {
     "email": "operator@example.com"
   }
 }
-project_name = "prodplane"
+project_name = "eksplane"
 state_bucket = "REPLACE_WITH_STATE_BUCKET"
 state_region = "eu-west-1"
 state_key_prefix = "eu-west-1/"

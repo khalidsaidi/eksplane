@@ -1,6 +1,6 @@
 # Capability boundary
 
-Prodplane supplies shared infrastructure and deployment mechanisms. Applications configure the resources they use and own their runtime behavior.
+Eksplane supplies shared infrastructure and deployment mechanisms. Applications configure the resources they use and own their runtime behavior.
 
 | Capability | Platform responsibility | Application responsibility |
 | --- | --- | --- |

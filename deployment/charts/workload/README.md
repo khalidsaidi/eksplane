@@ -10,7 +10,7 @@ Updating a ConfigMap consumed through environment variables requires a container
 
 `initContainers`, `extraContainers` and `lifecycle` accept application-owned native definitions. The chart supports these mechanisms without embedding a particular file-tail sidecar, initializer or runtime script.
 
-Ingress is disabled by default. Enabling it with supplied hosts selects Prodplane's `alb` class and IP targets, which work with the chart's ClusterIP Service. The ALB is internal unless `alb.ingress.kubernetes.io/scheme: internet-facing` is supplied. Use ALB annotations for health checks, HTTPS listeners and ACM certificates; Kubernetes TLS Secret references do not install certificates into ALB. See the [pinned controller's ingress settings](https://kubernetes-sigs.github.io/aws-load-balancer-controller/v2.8/guide/ingress/annotations/).
+Ingress is disabled by default. Enabling it with supplied hosts selects Eksplane's `alb` class and IP targets, which work with the chart's ClusterIP Service. The ALB is internal unless `alb.ingress.kubernetes.io/scheme: internet-facing` is supplied. Use ALB annotations for health checks, HTTPS listeners and ACM certificates; Kubernetes TLS Secret references do not install certificates into ALB. See the [pinned controller's ingress settings](https://kubernetes-sigs.github.io/aws-load-balancer-controller/v2.8/guide/ingress/annotations/).
 
 Enable/create switches require YAML booleans (`true` / `false`), rather than quoted strings. Helm validates those types before rendering resources or running hooks.
 

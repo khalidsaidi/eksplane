@@ -1,7 +1,7 @@
 # Shared project identity and Terraform state locations.
 variable "project_name" {
   type    = string
-  default = "prodplane"
+  default = "eksplane"
 }
 variable "state_bucket" {
   type    = string

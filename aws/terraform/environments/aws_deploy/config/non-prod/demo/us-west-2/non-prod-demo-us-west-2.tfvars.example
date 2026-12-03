@@ -2,7 +2,7 @@
 aws_region = "us-west-2"
 environment = "demo"
 cluster_environment = "non-prod"
-project_name = "prodplane"
+project_name = "eksplane"
 state_bucket = "REPLACE_WITH_STATE_BUCKET"
 state_region = "us-west-2"
 state_key_prefix = "us-west-2/"
