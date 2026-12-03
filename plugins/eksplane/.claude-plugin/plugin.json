@@ -17,6 +17,5 @@
     "codebuild",
     "helm",
     "mcp"
-  ],
-  "icon": "./assets/icon.png"
+  ]
 }

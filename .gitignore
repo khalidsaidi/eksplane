@@ -56,3 +56,4 @@ output/
 dist/
 build/
 .firebase/
+.venv/
