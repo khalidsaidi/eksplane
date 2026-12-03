@@ -1,8 +1,21 @@
 {
   "mcpServers": {
     "eksplane": {
-      "command": "uvx",
-      "args": ["--from", "git+https://github.com/khalidsaidi/eksplane@v0.3.0#subdirectory=mcp-server", "eksplane-mcp"]
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "${CLAUDE_PLUGIN_ROOT}",
+        "--project",
+        "${CLAUDE_PLUGIN_ROOT}",
+        "--frozen",
+        "--isolated",
+        "--no-dev",
+        "--no-build",
+        "--no-config",
+        "--no-python-downloads",
+        "${CLAUDE_PLUGIN_ROOT}/server.py"
+      ]
     }
   }
 }

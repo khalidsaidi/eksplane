@@ -13,14 +13,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugins/eksplane"
-GUARD = PLUGIN / "hooks/guard.py"
+GUARD = PLUGIN / "hooks/guard.mjs"
 
 
 def guard(tool, value, cwd=ROOT):
     field = "command" if tool == "Bash" else "file_path"
     event = {"tool_name": tool, "tool_input": {field: value}, "cwd": str(cwd)}
-    run = subprocess.run([sys.executable, str(GUARD)], input=json.dumps(event), capture_output=True, text=True,
-                         timeout=10)
+    run = subprocess.run(["node", str(GUARD)], input=json.dumps(event), capture_output=True, text=True, timeout=10)
     if run.returncode != 0:
         raise AssertionError(run.stderr)
     if not run.stdout.strip():
@@ -35,11 +34,25 @@ class Manifests(unittest.TestCase):
         version = re.search(r'^version = "([^"]+)"', (ROOT / "mcp-server/pyproject.toml").read_text(), re.M)[1]
         for manifest in (PLUGIN / ".claude-plugin/plugin.json", PLUGIN / "plugin.json"):
             self.assertEqual(json.loads(manifest.read_text())["version"], version, manifest)
-        for config in (PLUGIN / ".mcp.json", PLUGIN / "mcp.json"):
-            args = json.loads(config.read_text())["mcpServers"]["eksplane"]["args"]
-            self.assertIn(f"git+https://github.com/khalidsaidi/eksplane@v{version}#subdirectory=mcp-server", args)
+        codex = json.loads((PLUGIN / "mcp.json").read_text())["mcpServers"]["eksplane"]["args"]
+        self.assertIn(f"git+https://github.com/khalidsaidi/eksplane@v{version}#subdirectory=mcp-server", codex)
+        claude = json.loads((PLUGIN / ".mcp.json").read_text())["mcpServers"]["eksplane"]
+        self.assertEqual(claude["command"], "uv")
+        self.assertIn("--frozen", claude["args"])
+        self.assertEqual(claude["args"][-1], "${CLAUDE_PLUGIN_ROOT}/server.py")
+        self.assertTrue((PLUGIN / "uv.lock").is_file())
         self.assertIn(f"--branch v{version} ", (ROOT / "docs/getting-started.md").read_text())
         self.assertEqual(json.loads((ROOT / "server.json").read_text())["version"], version)
+
+    def test_bundled_server_matches_the_source(self):
+        source = ROOT / "mcp-server/src/eksplane_mcp"
+        bundled = PLUGIN / "lib/eksplane_mcp"
+        files = sorted(p.relative_to(source) for p in source.rglob("*") if p.is_file() and "__pycache__" not in p.parts)
+        self.assertEqual(files, sorted(p.relative_to(bundled) for p in bundled.rglob("*")
+                                       if p.is_file() and "__pycache__" not in p.parts))
+        for name in files:
+            self.assertEqual((source / name).read_bytes(), (bundled / name).read_bytes(),
+                             f"{name}: run python mcp-server/scripts/build_data.py to sync the plugin copy")
 
     def test_skills_have_frontmatter(self):
         skills = sorted(p.parent.name for p in (PLUGIN / "skills").glob("*/SKILL.md"))
@@ -105,7 +118,7 @@ class Guard(unittest.TestCase):
         self.assertIsNotNone(guard("Bash", "terraform apply", cwd=ROOT / "aws/terraform/clusters/eks"))
 
     def test_bad_input_is_ignored(self):
-        run = subprocess.run([sys.executable, str(GUARD)], input="not json", capture_output=True, text=True)
+        run = subprocess.run(["node", str(GUARD)], input="not json", capture_output=True, text=True)
         self.assertEqual((run.returncode, run.stdout), (0, ""))
 
 

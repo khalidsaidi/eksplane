@@ -1,0 +1,1176 @@
+{
+ "auto_bindings": [
+  "EKS_CLUSTER_NAME",
+  "EKS_KUBECTL_ROLE_ARN",
+  "CLUSTER_REGION",
+  "ARTIFACT_REGION",
+  "ECR_REGISTRY",
+  "NAMESPACE",
+  "ENVIRONMENT"
+ ],
+ "chart_values_schema": {
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "properties": {
+   "containerPort": {
+    "maximum": 65535,
+    "minimum": 1,
+    "type": "integer"
+   },
+   "fullnameOverride": {
+    "type": "string"
+   },
+   "image": {
+    "properties": {
+     "pullPolicy": {
+      "enum": [
+       "Always",
+       "IfNotPresent",
+       "Never"
+      ],
+      "type": "string"
+     },
+     "repository": {
+      "type": "string"
+     },
+     "tag": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "ingress": {
+    "properties": {
+     "className": {
+      "type": "string"
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "hosts": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "path": {
+      "type": "string"
+     },
+     "pathType": {
+      "enum": [
+       "Exact",
+       "Prefix",
+       "ImplementationSpecific"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "kind": {
+    "enum": [
+     "Deployment",
+     "StatefulSet"
+    ],
+    "type": "string"
+   },
+   "migration": {
+    "properties": {
+     "activeDeadlineSeconds": {
+      "minimum": 1,
+      "type": "integer"
+     },
+     "automountServiceAccountToken": {
+      "type": "boolean"
+     },
+     "backoffLimit": {
+      "minimum": 0,
+      "type": "integer"
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "hooks": {
+      "type": "string"
+     },
+     "image": {
+      "type": "string"
+     },
+     "serviceAccountName": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "nameOverride": {
+    "type": "string"
+   },
+   "replicaCount": {
+    "minimum": 0,
+    "type": "integer"
+   },
+   "service": {
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "port": {
+      "maximum": 65535,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "type": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "serviceAccount": {
+    "properties": {
+     "automountServiceAccountToken": {
+      "type": "boolean"
+     },
+     "create": {
+      "type": "boolean"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "statefulSet": {
+    "properties": {
+     "podManagementPolicy": {
+      "enum": [
+       "OrderedReady",
+       "Parallel"
+      ],
+      "type": "string"
+     },
+     "publishNotReadyAddresses": {
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  "type": "object"
+ },
+ "components": {
+  "clusters/eks": {
+   "apply_position": 3,
+   "backend_path": "aws/terraform/clusters/eks/config/<class>/<region>/<class>-<region>-backend.hcl",
+   "config_path": "aws/terraform/clusters/eks/config/<class>/<region>/<class>-<region>.tfvars",
+   "examples": [
+    "aws/terraform/clusters/eks/config/non-prod/us-east-1/non-prod-us-east-1.tfvars.example",
+    "aws/terraform/clusters/eks/config/non-prod/us-west-2/non-prod-us-west-2.tfvars.example",
+    "aws/terraform/clusters/eks/config/prod/eu-west-1/prod-eu-west-1.tfvars.example",
+    "aws/terraform/clusters/eks/config/prod/us-east-1/prod-us-east-1.tfvars.example",
+    "aws/terraform/clusters/eks/config/prod/us-west-2/prod-us-west-2.tfvars.example"
+   ],
+   "scope": "cluster",
+   "state_key": "<state_key_prefix>clusters/<class>/eks/terraform.tfstate",
+   "summary": "EKS control plane, managed node group in the private subnets and the cluster OIDC provider.",
+   "variables": {
+    "aws_region": {
+     "description": "AWS region for security policies",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "cluster_environment": {
+     "description": "Cluster environment name (e.g., non-prod, prod)",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "eks_version": {
+     "description": "An EKS Kubernetes version currently offered in the target region. Check support status before creating or upgrading a cluster.",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "node_disk_size": {
+     "default": null,
+     "description": "Optional node root-disk size in GiB. Omit to retain the AWS default; changing it can replace the node group.",
+     "required": false,
+     "type": "number",
+     "validations": []
+    },
+    "node_group_desired_capacity": {
+     "description": "Desired capacity for EKS node group",
+     "required": true,
+     "type": "number",
+     "validations": []
+    },
+    "node_group_max_capacity": {
+     "description": "Maximum capacity for EKS node group",
+     "required": true,
+     "type": "number",
+     "validations": []
+    },
+    "node_group_min_capacity": {
+     "description": "Minimum capacity for EKS node group",
+     "required": true,
+     "type": "number",
+     "validations": []
+    },
+    "node_instance_type": {
+     "description": "Instance type for EKS nodes",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "node_version": {
+     "default": null,
+     "description": "Optional staged-upgrade override. By default managed nodes follow the configured control-plane version.",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "project_name": {
+     "default": "eksplane",
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "ssh_key_name": {
+     "description": "SSH key name for connecting to the EKS nodes",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "state_bucket": {
+     "default": null,
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_key_prefix": {
+     "default": "",
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_region": {
+     "default": null,
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    }
+   }
+  },
+  "clusters/eks_addons": {
+   "apply_position": 5,
+   "backend_path": "aws/terraform/clusters/eks_addons/config/<class>/<region>/<class>-<region>-backend.hcl",
+   "config_path": "aws/terraform/clusters/eks_addons/config/<class>/<region>/<class>-<region>.tfvars",
+   "examples": [
+    "aws/terraform/clusters/eks_addons/config/non-prod/us-east-1/non-prod-us-east-1.tfvars.example",
+    "aws/terraform/clusters/eks_addons/config/non-prod/us-west-2/non-prod-us-west-2.tfvars.example",
+    "aws/terraform/clusters/eks_addons/config/prod/eu-west-1/prod-eu-west-1.tfvars.example",
+    "aws/terraform/clusters/eks_addons/config/prod/us-east-1/prod-us-east-1.tfvars.example",
+    "aws/terraform/clusters/eks_addons/config/prod/us-west-2/prod-us-west-2.tfvars.example"
+   ],
+   "scope": "cluster",
+   "state_key": "<state_key_prefix>clusters/<class>/eks_addons/terraform.tfstate",
+   "summary": "Helm-installed cluster controllers, including the AWS Load Balancer Controller and Fluent Bit logging to CloudWatch, with their IAM roles.",
+   "variables": {
+    "aws_region": {
+     "description": "AWS region for EKS addons",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "cluster_environment": {
+     "description": "Cluster environment (non-prod/prod)",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "configure_aws_auth_configmap": {
+     "default": true,
+     "description": "Authorize the platform build/deployment roles through aws-auth. Disable only when that authorization is managed externally.",
+     "required": false,
+     "type": "bool",
+     "validations": []
+    },
+    "eks_cluster_name": {
+     "default": "",
+     "description": "Optional cluster label for log groups; defaults to the EKS state output.",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "fluentbit_additional_outputs": {
+     "default": "",
+     "description": "Optional additional Fluent Bit output configuration supplied by the operator.",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "fluentbit_cloudwatch_enabled": {
+     "default": true,
+     "description": "Send container logs to CloudWatch. Can be combined with persistent file output.",
+     "required": false,
+     "type": "bool",
+     "validations": []
+    },
+    "fluentbit_http_port": {
+     "default": 2020,
+     "description": "Fluent Bit HTTP port",
+     "required": false,
+     "type": "number",
+     "validations": []
+    },
+    "fluentbit_http_server": {
+     "default": "On",
+     "description": "Enable Fluent Bit HTTP server",
+     "required": false,
+     "type": "string",
+     "validations": [
+      {
+       "condition": "contains([\"On\", \"Off\"], var.fluentbit_http_server)",
+       "error_message": "Use On or Off so the collector listener and Kubernetes health probe agree."
+      }
+     ]
+    },
+    "fluentbit_limit_memory": {
+     "default": "800Mi",
+     "description": "Fluent Bit memory limit",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "fluentbit_namespace": {
+     "default": "logs",
+     "description": "Namespace where Fluent Bit runs",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "fluentbit_persistence": {
+     "default": null,
+     "description": "Optional file archive on an RWX claim. Supply existing_claim or let the add-ons root create a claim.",
+     "required": false,
+     "type": "object({existing_claim = optional(string), storage_class_name = optional(string, \"efs-sc\"), size = optional(string, \"10Gi\"), mount_path = optional(string, \"/mnt/log-archive\")})",
+     "validations": [
+      {
+       "condition": "var.fluentbit_persistence == null ? true : can(regex(\"^/[^[:space:]]+$\", var.fluentbit_persistence.mount_path))",
+       "error_message": "The archive mount_path must be absolute and contain no whitespace."
+      }
+     ]
+    },
+    "fluentbit_read_from_head": {
+     "default": "Off",
+     "description": "Start reading logs from the head",
+     "required": false,
+     "type": "string",
+     "validations": [
+      {
+       "condition": "contains([\"On\", \"Off\"], var.fluentbit_read_from_head)",
+       "error_message": "Use On or Off for Fluent Bit Read_from_Head."
+      }
+     ]
+    },
+    "fluentbit_request_cpu": {
+     "default": "500m",
+     "description": "Fluent Bit CPU request",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "fluentbit_request_memory": {
+     "default": "800Mi",
+     "description": "Fluent Bit memory request",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "fluentbit_storage_path": {
+     "default": "/var/fluent-bit/state/flb-storage/",
+     "description": "Path for Fluent Bit local storage buffer",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "project_name": {
+     "default": "eksplane",
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_bucket": {
+     "default": null,
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_key_prefix": {
+     "default": "",
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_region": {
+     "default": null,
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    }
+   }
+  },
+  "clusters/network": {
+   "apply_position": 1,
+   "backend_path": "aws/terraform/clusters/network/config/<class>/<region>/<class>-<region>-backend.hcl",
+   "config_path": "aws/terraform/clusters/network/config/<class>/<region>/<class>-<region>.tfvars",
+   "examples": [
+    "aws/terraform/clusters/network/config/non-prod/us-east-1/non-prod-us-east-1.tfvars.example",
+    "aws/terraform/clusters/network/config/non-prod/us-west-2/non-prod-us-west-2.tfvars.example",
+    "aws/terraform/clusters/network/config/prod/eu-west-1/prod-eu-west-1.tfvars.example",
+    "aws/terraform/clusters/network/config/prod/us-east-1/prod-us-east-1.tfvars.example",
+    "aws/terraform/clusters/network/config/prod/us-west-2/prod-us-west-2.tfvars.example"
+   ],
+   "scope": "cluster",
+   "state_key": "<state_key_prefix>clusters/<class>/network/terraform.tfstate",
+   "summary": "VPC across two zones with private and public subnets, NAT gateways, Client VPN with its certificates, the bastion host and its DNS record, and optional VPC peering.",
+   "variables": {
+    "availability_zones": {
+     "description": "The two distinct availability zones used by this network topology",
+     "required": true,
+     "type": "list(string)",
+     "validations": [
+      {
+       "condition": "length(var.availability_zones) == 2 && length(distinct(var.availability_zones)) == 2",
+       "error_message": "This network requires exactly two distinct availability zones."
+      }
+     ]
+    },
+    "aws_region": {
+     "description": "AWS region used for constructing ARNs and API connectivity",
+     "required": true,
+     "type": "string",
+     "validations": [
+      {
+       "condition": "can(regex(\"^[a-z][a-z0-9-]*[0-9]$\", var.aws_region))",
+       "error_message": "Use an AWS region identifier."
+      }
+     ]
+    },
+    "bastion_ami_id": {
+     "description": "Debian/Ubuntu AMI with apt and systemd; requires AWS CLI and the amazon-efs-utils mount helper for EFS discovery/mounting.",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "bastion_instance_profile": {
+     "default": null,
+     "description": "Existing EC2 instance profile authorizing EFS discovery from the bastion (elasticfilesystem:DescribeFileSystems). Supply it unless the AMI has another intentional AWS credential source.",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "bastion_instance_type": {
+     "description": "Instance type for the bastion host",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "bastion_key_name": {
+     "description": "SSH key name for the bastion host",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "bastion_ssh_cidrs": {
+     "description": "Operator networks allowed to reach the bastion over SSH.",
+     "required": true,
+     "type": "list(string)",
+     "validations": []
+    },
+    "client_cidr_block": {
+     "default": "172.16.0.0/22",
+     "description": "IP pool for clients",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "cluster_environment": {
+     "description": "Cluster environment name (e.g., non-prod, prod)",
+     "required": true,
+     "type": "string",
+     "validations": [
+      {
+       "condition": "can(regex(\"^[A-Za-z0-9][A-Za-z0-9_-]*$\", var.cluster_environment))",
+       "error_message": "Use a cluster-class identifier without spaces or path/shell characters."
+      }
+     ]
+    },
+    "domain_name": {
+     "description": "vpn domain name",
+     "required": true,
+     "type": "string",
+     "validations": [
+      {
+       "condition": "can(regex(\"^(\\\\*\\\\.)?[A-Za-z0-9_][A-Za-z0-9_.-]*$\", var.domain_name))",
+       "error_message": "Use a single ASCII DNS name for the VPN endpoint (Punycode for internationalized names)."
+      }
+     ]
+    },
+    "efs_creation_token": {
+     "description": "The exact creation token supplied to the cluster storage root; used for unambiguous bastion discovery.",
+     "required": true,
+     "type": "string",
+     "validations": [
+      {
+       "condition": "length(var.efs_creation_token) > 0 && length(var.efs_creation_token) <= 64 && !can(regex(\"[[:cntrl:]]\", var.efs_creation_token))",
+       "error_message": "Use a creation token of 1 to 64 printable characters."
+      }
+     ]
+    },
+    "organization": {
+     "default": "Example Organization",
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "peering": {
+     "default": null,
+     "description": "Optional same-account VPC peering, in this or another region. No external network is required by default.",
+     "required": false,
+     "type": "object({vpc_id = string, cidr = string, route_table_id = string, region = optional(string)})",
+     "validations": []
+    },
+    "private_subnet_cidrs": {
+     "description": "Exactly two private subnet CIDRs, one per availability zone",
+     "required": true,
+     "type": "list(string)",
+     "validations": [
+      {
+       "condition": "length(var.private_subnet_cidrs) == 2",
+       "error_message": "Supply exactly two private subnet CIDRs for this network topology."
+      }
+     ]
+    },
+    "project_name": {
+     "default": "eksplane",
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "public_subnet_cidrs": {
+     "description": "Exactly two public subnet CIDRs, one per availability zone",
+     "required": true,
+     "type": "list(string)",
+     "validations": [
+      {
+       "condition": "length(var.public_subnet_cidrs) == 2",
+       "error_message": "Supply exactly two public subnet CIDRs for this network topology."
+      }
+     ]
+    },
+    "route53_zone_id": {
+     "description": "The ID of the Route53 hosted zone",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "state_bucket": {
+     "default": null,
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_key_prefix": {
+     "default": "",
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_region": {
+     "default": null,
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "vpc_cidr": {
+     "description": "CIDR block for the VPC",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "vpn_users": {
+     "description": "",
+     "required": true,
+     "type": "map(object({email = string}))",
+     "validations": [
+      {
+       "condition": "alltrue([for name in keys(var.vpn_users) : name != \"\" && !strcontains(name, \"/\") && !strcontains(name, \"\\\\\") && !can(regex(\"[[:cntrl:]]\", name))])",
+       "error_message": "VPN user keys are filename aliases; path separators and control characters are not allowed."
+      }
+     ]
+    }
+   }
+  },
+  "clusters/security": {
+   "apply_position": 2,
+   "backend_path": "aws/terraform/clusters/security/config/<class>/<region>/<class>-<region>-backend.hcl",
+   "config_path": "aws/terraform/clusters/security/config/<class>/<region>/<class>-<region>.tfvars",
+   "examples": [
+    "aws/terraform/clusters/security/config/non-prod/us-east-1/non-prod-us-east-1.tfvars.example",
+    "aws/terraform/clusters/security/config/non-prod/us-west-2/non-prod-us-west-2.tfvars.example",
+    "aws/terraform/clusters/security/config/prod/eu-west-1/prod-eu-west-1.tfvars.example",
+    "aws/terraform/clusters/security/config/prod/us-east-1/prod-us-east-1.tfvars.example",
+    "aws/terraform/clusters/security/config/prod/us-west-2/prod-us-west-2.tfvars.example"
+   ],
+   "scope": "cluster",
+   "state_key": "<state_key_prefix>clusters/<class>/security/terraform.tfstate",
+   "summary": "IAM roles, policies and instance profile for the cluster and bastion, the bastion key pair and cluster security groups.",
+   "variables": {
+    "aws_region": {
+     "description": "AWS region for security policies",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "cluster_environment": {
+     "description": "Cluster environment name (e.g., non-prod, prod)",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "project_name": {
+     "default": "eksplane",
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_bucket": {
+     "default": null,
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_key_prefix": {
+     "default": "",
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_region": {
+     "default": null,
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    }
+   }
+  },
+  "clusters/storage": {
+   "apply_position": 4,
+   "backend_path": "aws/terraform/clusters/storage/config/<class>/<region>/<class>-<region>-backend.hcl",
+   "config_path": "aws/terraform/clusters/storage/config/<class>/<region>/<class>-<region>.tfvars",
+   "examples": [
+    "aws/terraform/clusters/storage/config/non-prod/us-east-1/non-prod-us-east-1.tfvars.example",
+    "aws/terraform/clusters/storage/config/non-prod/us-west-2/non-prod-us-west-2.tfvars.example",
+    "aws/terraform/clusters/storage/config/prod/eu-west-1/prod-eu-west-1.tfvars.example",
+    "aws/terraform/clusters/storage/config/prod/us-east-1/prod-us-east-1.tfvars.example",
+    "aws/terraform/clusters/storage/config/prod/us-west-2/prod-us-west-2.tfvars.example"
+   ],
+   "scope": "cluster",
+   "state_key": "<state_key_prefix>clusters/<class>/storage/terraform.tfstate",
+   "summary": "Shared EFS file system, its mount targets and the efs-sc storage class.",
+   "variables": {
+    "aws_region": {
+     "description": "AWS region used for constructing ARNs and API connectivity",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "cluster_environment": {
+     "description": "Cluster environment name (e.g., non-prod, prod)",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "efs_creation_token": {
+     "description": "Unique creation token for the EFS file system",
+     "required": true,
+     "type": "string",
+     "validations": [
+      {
+       "condition": "length(var.efs_creation_token) > 0 && length(var.efs_creation_token) <= 64 && !can(regex(\"[[:cntrl:]]\", var.efs_creation_token))",
+       "error_message": "Use a creation token of 1 to 64 printable characters, matching the network root."
+      }
+     ]
+    },
+    "efs_name": {
+     "description": "Name tag for the EFS file system",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "project_name": {
+     "default": "eksplane",
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_bucket": {
+     "default": null,
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_key_prefix": {
+     "default": "",
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_region": {
+     "default": null,
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    }
+   }
+  },
+  "environments/app_deploy": {
+   "apply_position": 1,
+   "backend_path": "aws/terraform/environments/app_deploy/config/<class>/<environment>/<region>/<class>-<environment>-<region>-backend.hcl",
+   "config_path": "aws/terraform/environments/app_deploy/config/<class>/<environment>/<region>/<class>-<environment>-<region>.tfvars",
+   "examples": [
+    "aws/terraform/environments/app_deploy/config/non-prod/demo/us-east-1/non-prod-demo-us-east-1.tfvars.example",
+    "aws/terraform/environments/app_deploy/config/non-prod/demo/us-west-2/non-prod-demo-us-west-2.tfvars.example",
+    "aws/terraform/environments/app_deploy/config/non-prod/dev-recovery/us-east-1/non-prod-dev-recovery-us-east-1.tfvars.example",
+    "aws/terraform/environments/app_deploy/config/non-prod/dev-recovery/us-west-2/non-prod-dev-recovery-us-west-2.tfvars.example",
+    "aws/terraform/environments/app_deploy/config/non-prod/dev/us-east-1/non-prod-dev-us-east-1.tfvars.example",
+    "aws/terraform/environments/app_deploy/config/non-prod/dev/us-west-2/non-prod-dev-us-west-2.tfvars.example",
+    "aws/terraform/environments/app_deploy/config/non-prod/staging/us-east-1/non-prod-staging-us-east-1.tfvars.example",
+    "aws/terraform/environments/app_deploy/config/non-prod/staging/us-west-2/non-prod-staging-us-west-2.tfvars.example",
+    "aws/terraform/environments/app_deploy/config/prod/prod-recovery/us-east-1/prod-prod-recovery-us-east-1.tfvars.example",
+    "aws/terraform/environments/app_deploy/config/prod/prod-recovery/us-west-2/prod-prod-recovery-us-west-2.tfvars.example",
+    "aws/terraform/environments/app_deploy/config/prod/prod/eu-west-1/prod-prod-eu-west-1.tfvars.example",
+    "aws/terraform/environments/app_deploy/config/prod/prod/us-east-1/prod-prod-us-east-1.tfvars.example",
+    "aws/terraform/environments/app_deploy/config/prod/prod/us-west-2/prod-prod-us-west-2.tfvars.example"
+   ],
+   "scope": "environment",
+   "state_key": "<state_key_prefix>environments/app_deploy/<class>/<environment>/terraform.tfstate",
+   "summary": "Environment namespace, application ConfigMaps and Secrets, and paired CodeBuild image/release projects.",
+   "variables": {
+    "application_secrets": {
+     "default": {},
+     "description": "JSON Secrets Manager values to expose as Kubernetes secrets. Keys map Kubernetes data keys to source JSON keys.",
+     "required": false,
+     "type": "map(object({source_secret_id = string, keys = map(string), type = optional(string, \"Opaque\")}))",
+     "validations": []
+    },
+    "aws_account_id": {
+     "description": "Account ID for the artifact registry used by the ECR_REGISTRY binding",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "aws_region": {
+     "description": "AWS region",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "cluster_environment": {
+     "description": "Cluster environment name (e.g., non-prod, prod) that this environment runs in",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "codebuild_projects": {
+     "default": {},
+     "description": "Caller-defined CodeBuild projects using GitHub sources and Linux runners.",
+     "required": false,
+     "type": "map(object({create = bool, source_version = string, buildspec = optional(string, \"buildspec.yml\"), buildspec_template = optional(string), service_role_arn = optional(string), encryption_key = optional(string), privileged_mode = optional(bool, false), repository_url = string, artifacts = optional(object({type = optional(string, \"NO_ARTIFACTS\"), location = optional(string), name = optional(string, \"/\"), path = optional(string), namespace_type = optional(string, \"BUILD_ID\"), packaging = optional(string, \"NONE\"), override_artifact_name = optional(bool, false)}), {}), environment_variables = list(object({name = string, value = string, type = optional(string, \"PLAINTEXT\")})), timeout_in_minutes = number, queued_timeout_in_minutes = number, compute_type = string, image = string, enable_webhook = optional(bool, false)}))",
+     "validations": [
+      {
+       "condition": "alltrue([for project in var.codebuild_projects : project.buildspec_template == null ? true : contains([\"build-image\", \"deploy-helm\"], project.buildspec_template)])",
+       "error_message": "buildspec_template must be build-image or deploy-helm, or omitted for an application-owned buildspec."
+      },
+      {
+       "condition": "alltrue([for project in var.codebuild_projects : contains([\"NO_ARTIFACTS\", \"S3\"], project.artifacts.type) && (project.artifacts.type != \"S3\" || try(trimspace(project.artifacts.location) != \"\", false))])",
+       "error_message": "Artifacts type must be NO_ARTIFACTS or S3; S3 requires a destination bucket in location."
+      }
+     ]
+    },
+    "config_maps": {
+     "default": {},
+     "description": "Application-owned, non-secret configuration. Keys are ConfigMap names.",
+     "required": false,
+     "type": "map(map(string))",
+     "validations": []
+    },
+    "environment": {
+     "description": "The environment name (e.g., dev, demo, staging, prod-recovery, dev-recovery)",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "project_name": {
+     "default": "eksplane",
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "region_deploy_artifact": {
+     "description": "AWS region for the artifact repository (used in CodeBuild environment variables)",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "state_bucket": {
+     "default": null,
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_key_prefix": {
+     "default": "",
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_region": {
+     "default": null,
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    }
+   }
+  },
+  "environments/aws_deploy": {
+   "apply_position": 2,
+   "backend_path": "aws/terraform/environments/aws_deploy/config/<class>/<environment>/<region>/<class>-<environment>-<region>-backend.hcl",
+   "config_path": "aws/terraform/environments/aws_deploy/config/<class>/<environment>/<region>/<class>-<environment>-<region>.tfvars",
+   "examples": [
+    "aws/terraform/environments/aws_deploy/config/non-prod/demo/us-east-1/non-prod-demo-us-east-1.tfvars.example",
+    "aws/terraform/environments/aws_deploy/config/non-prod/demo/us-west-2/non-prod-demo-us-west-2.tfvars.example",
+    "aws/terraform/environments/aws_deploy/config/non-prod/dev-recovery/us-east-1/non-prod-dev-recovery-us-east-1.tfvars.example",
+    "aws/terraform/environments/aws_deploy/config/non-prod/dev-recovery/us-west-2/non-prod-dev-recovery-us-west-2.tfvars.example",
+    "aws/terraform/environments/aws_deploy/config/non-prod/dev/us-east-1/non-prod-dev-us-east-1.tfvars.example",
+    "aws/terraform/environments/aws_deploy/config/non-prod/dev/us-west-2/non-prod-dev-us-west-2.tfvars.example",
+    "aws/terraform/environments/aws_deploy/config/non-prod/staging/us-east-1/non-prod-staging-us-east-1.tfvars.example",
+    "aws/terraform/environments/aws_deploy/config/non-prod/staging/us-west-2/non-prod-staging-us-west-2.tfvars.example",
+    "aws/terraform/environments/aws_deploy/config/prod/prod-recovery/us-east-1/prod-prod-recovery-us-east-1.tfvars.example",
+    "aws/terraform/environments/aws_deploy/config/prod/prod-recovery/us-west-2/prod-prod-recovery-us-west-2.tfvars.example",
+    "aws/terraform/environments/aws_deploy/config/prod/prod/eu-west-1/prod-prod-eu-west-1.tfvars.example",
+    "aws/terraform/environments/aws_deploy/config/prod/prod/us-east-1/prod-prod-us-east-1.tfvars.example",
+    "aws/terraform/environments/aws_deploy/config/prod/prod/us-west-2/prod-prod-us-west-2.tfvars.example"
+   ],
+   "scope": "environment",
+   "state_key": "<state_key_prefix>environments/aws_deploy/<class>/<environment>/terraform.tfstate",
+   "summary": "Optional ElastiCache Redis replication groups and their SSM endpoint parameters.",
+   "variables": {
+    "aws_region": {
+     "description": "AWS region for resource deployment",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "cluster_environment": {
+     "description": "environnement cluster (ex: non-prod, prod, etc.)",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "environment": {
+     "description": "The deployment environment (e.g., dev, staging, prod)",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "project_name": {
+     "default": "eksplane",
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "redis_clusters": {
+     "default": {},
+     "description": "Configuration des clusters Redis en multi-AZ",
+     "required": false,
+     "type": "map(object({description = string, replication_group_id = string, node_type = string, engine = string, engine_version = string, number_cache_clusters = number, parameter_group_name = string, automatic_failover_enabled = bool, transit_encryption_enabled = bool, at_rest_encryption_enabled = bool, port = number}))",
+     "validations": []
+    },
+    "region_deploy_cluster": {
+     "description": "Region containing the selected network and cache resources",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "state_bucket": {
+     "default": null,
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_key_prefix": {
+     "default": "",
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_region": {
+     "default": null,
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    }
+   }
+  },
+  "environments/eventbridge": {
+   "apply_position": 3,
+   "backend_path": "aws/terraform/environments/eventbridge/config/<class>/<environment>/<region>/<class>-<environment>-<region>-backend.hcl",
+   "config_path": "aws/terraform/environments/eventbridge/config/<class>/<environment>/<region>/<class>-<environment>-<region>.tfvars",
+   "examples": [
+    "aws/terraform/environments/eventbridge/config/non-prod/demo/us-west-2/non-prod-demo-us-west-2.tfvars.example",
+    "aws/terraform/environments/eventbridge/config/non-prod/dev-recovery/us-east-1/non-prod-dev-recovery-us-east-1.tfvars.example",
+    "aws/terraform/environments/eventbridge/config/non-prod/dev-recovery/us-west-2/non-prod-dev-recovery-us-west-2.tfvars.example",
+    "aws/terraform/environments/eventbridge/config/non-prod/dev/us-east-1/non-prod-dev-us-east-1.tfvars.example",
+    "aws/terraform/environments/eventbridge/config/non-prod/dev/us-west-2/non-prod-dev-us-west-2.tfvars.example",
+    "aws/terraform/environments/eventbridge/config/non-prod/staging/us-east-1/non-prod-staging-us-east-1.tfvars.example",
+    "aws/terraform/environments/eventbridge/config/non-prod/staging/us-west-2/non-prod-staging-us-west-2.tfvars.example",
+    "aws/terraform/environments/eventbridge/config/prod/prod-recovery/us-east-1/prod-prod-recovery-us-east-1.tfvars.example",
+    "aws/terraform/environments/eventbridge/config/prod/prod-recovery/us-west-2/prod-prod-recovery-us-west-2.tfvars.example",
+    "aws/terraform/environments/eventbridge/config/prod/prod/us-east-1/prod-prod-us-east-1.tfvars.example"
+   ],
+   "scope": "environment",
+   "state_key": "<state_key_prefix>environments/eventbridge/<class>/<environment>/terraform.tfstate",
+   "summary": "Optional EventBridge bus, rules, log targets and schema discovery.",
+   "variables": {
+    "aws_region": {
+     "description": "",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "cluster_environment": {
+     "description": "",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "environment": {
+     "description": "",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "event_buses": {
+     "default": [],
+     "description": "Bus names to create. Rules may also target an existing bus.",
+     "required": false,
+     "type": "set(string)",
+     "validations": []
+    },
+    "log_targets": {
+     "default": {},
+     "description": "Optional event observability routes to existing CloudWatch log groups.",
+     "required": false,
+     "type": "map(object({event_bus_name = optional(string, \"default\"), event_pattern = string, log_group_arn = string}))",
+     "validations": [
+      {
+       "condition": "alltrue([for route in var.log_targets : can(keys(jsondecode(route.event_pattern)))])",
+       "error_message": "Log route event patterns must be JSON objects."
+      }
+     ]
+    },
+    "project_name": {
+     "default": "eksplane",
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "rules": {
+     "default": {},
+     "description": "Application-supplied event patterns and CodeBuild targets. No service names or package formats are assumed.",
+     "required": false,
+     "type": "map(object({description = optional(string, \"Trigger an application build\"), event_bus_name = optional(string, \"default\"), event_pattern = string, codebuild_project_arn = string, input = optional(string), input_transformer = optional(object({input_paths = map(string), input_template = string}))}))",
+     "validations": [
+      {
+       "condition": "alltrue([for rule in var.rules : rule.input == null || rule.input_transformer == null])",
+       "error_message": "Specify either input or input_transformer for a rule, not both."
+      },
+      {
+       "condition": "alltrue([for rule in var.rules : can(jsondecode(rule.event_pattern))])",
+       "error_message": "Every event_pattern must be valid JSON."
+      }
+     ]
+    },
+    "schema_discovery": {
+     "default": {},
+     "description": "Optional schema discovery for caller-selected event-bus ARNs.",
+     "required": false,
+     "type": "map(object({source_arn = string, description = optional(string, \"Discover schemas for a configured event bus\")}))",
+     "validations": []
+    },
+    "state_bucket": {
+     "default": null,
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_key_prefix": {
+     "default": "",
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_region": {
+     "default": null,
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    }
+   }
+  },
+  "environments/storage": {
+   "apply_position": 4,
+   "backend_path": "aws/terraform/environments/storage/config/<class>/<environment>/<region>/<class>-<environment>-<region>-backend.hcl",
+   "config_path": "aws/terraform/environments/storage/config/<class>/<environment>/<region>/<class>-<environment>-<region>.tfvars",
+   "examples": [
+    "aws/terraform/environments/storage/config/non-prod/demo/us-east-1/non-prod-demo-us-east-1.tfvars.example",
+    "aws/terraform/environments/storage/config/non-prod/demo/us-west-2/non-prod-demo-us-west-2.tfvars.example",
+    "aws/terraform/environments/storage/config/non-prod/dev-recovery/us-east-1/non-prod-dev-recovery-us-east-1.tfvars.example",
+    "aws/terraform/environments/storage/config/non-prod/dev-recovery/us-west-2/non-prod-dev-recovery-us-west-2.tfvars.example",
+    "aws/terraform/environments/storage/config/non-prod/dev/us-east-1/non-prod-dev-us-east-1.tfvars.example",
+    "aws/terraform/environments/storage/config/non-prod/dev/us-west-2/non-prod-dev-us-west-2.tfvars.example",
+    "aws/terraform/environments/storage/config/non-prod/staging/us-east-1/non-prod-staging-us-east-1.tfvars.example",
+    "aws/terraform/environments/storage/config/non-prod/staging/us-west-2/non-prod-staging-us-west-2.tfvars.example",
+    "aws/terraform/environments/storage/config/prod/prod-recovery/us-east-1/prod-prod-recovery-us-east-1.tfvars.example",
+    "aws/terraform/environments/storage/config/prod/prod-recovery/us-west-2/prod-prod-recovery-us-west-2.tfvars.example",
+    "aws/terraform/environments/storage/config/prod/prod/eu-west-1/prod-prod-eu-west-1.tfvars.example",
+    "aws/terraform/environments/storage/config/prod/prod/us-east-1/prod-prod-us-east-1.tfvars.example",
+    "aws/terraform/environments/storage/config/prod/prod/us-west-2/prod-prod-us-west-2.tfvars.example"
+   ],
+   "scope": "environment",
+   "state_key": "<state_key_prefix>environments/storage/<class>/<environment>/terraform.tfstate",
+   "summary": "Optional persistent volumes and claims on the shared EFS storage.",
+   "variables": {
+    "aws_region": {
+     "description": "",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "cluster_environment": {
+     "description": "",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "environment": {
+     "description": "",
+     "required": true,
+     "type": "string",
+     "validations": []
+    },
+    "project_name": {
+     "default": "eksplane",
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_bucket": {
+     "default": null,
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_key_prefix": {
+     "default": "",
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "state_region": {
+     "default": null,
+     "description": "",
+     "required": false,
+     "type": "string",
+     "validations": []
+    },
+    "volumes": {
+     "default": {},
+     "description": "Application-supplied EFS claims. The storage class dynamically provisions access points by default; volume_handle selects existing storage and pv_name selects its physical PV name.",
+     "required": false,
+     "type": "map(object({size = string, volume_handle = optional(string), pv_name = optional(string), access_modes = optional(list(string), [\"ReadWriteMany\"])}))",
+     "validations": [
+      {
+       "condition": "alltrue([for volume in var.volumes : volume.pv_name == null || volume.volume_handle != null])",
+       "error_message": "pv_name is only available for static storage with an explicit volume_handle."
+      }
+     ]
+    }
+   }
+  }
+ },
+ "identifiers": {
+  "cluster_class": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+  "environment": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+  "region": "^[a-z][a-z0-9-]*[0-9]$"
+ },
+ "repository": "https://github.com/khalidsaidi/eksplane",
+ "requirements": {
+  "helm": ">= 3.12",
+  "terraform": ">= 1.7",
+  "tools": [
+   "aws",
+   "kubectl",
+   "jq"
+  ]
+ },
+ "script_supplied_inputs": {
+  "cluster": [
+   "aws_region",
+   "cluster_environment"
+  ],
+  "environment": [
+   "aws_region",
+   "cluster_environment",
+   "environment"
+  ]
+ },
+ "version": "0.3.0"
+}
