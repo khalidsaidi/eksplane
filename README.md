@@ -213,6 +213,25 @@ Run the network setup locally. Continue cluster and environment setup from a mac
 
 Each component uses independent Terraform state.
 
+## Use Eksplane with an AI agent
+
+The Eksplane plugin teaches coding agents to set up the platform, add environments, onboard applications, deploy and review plans. Its [MCP server](mcp-server/README.md) checks configuration, chart values and Terraform plans, and is read-only: it never applies changes, calls AWS or reads state. Production `--execute` runs stay with the operator at a terminal.
+
+Claude Code:
+
+```text
+/plugin install eksplane --marketplace khalidsaidi/eksplane
+```
+
+Codex:
+
+```bash
+codex plugin marketplace add khalidsaidi/eksplane
+codex plugin add eksplane@eksplane
+```
+
+In Claude Code the plugin also adds a guard. Inside an Eksplane checkout it blocks raw `terraform apply`/`destroy`, state surgery, production `--execute` and reading private keys or VPN profiles. The MCP server needs [uv](https://docs.astral.sh/uv/).
+
 ## References
 
 - [Configuration contracts](docs/configuration-contracts.md)

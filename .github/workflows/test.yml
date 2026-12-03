@@ -1,0 +1,38 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+      - uses: azure/setup-helm@v5
+      - name: Install Python dependencies
+        run: pip install pyyaml python-hcl2 httpx -e "mcp-server[http]"
+      - name: Platform tests
+        run: python -m unittest discover -s tests -v
+      - name: MCP server tests
+        run: python -m unittest discover -s mcp-server/tests -v
+      - name: Terraform validate
+        run: bash aws/terraform/validate_terraform.sh --no-tfvars-check
+      - name: Terraform contract tests
+        run: |
+          for root in aws/terraform/clusters/* aws/terraform/environments/*; do
+            [ -d "$root/tests" ] || continue
+            echo "::group::$root"
+            (cd "$root" && terraform init -backend=false -input=false >/dev/null && terraform test)
+            echo "::endgroup::"
+          done

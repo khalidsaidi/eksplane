@@ -1,0 +1,8 @@
+{
+  "name": "eksplane",
+  "description": "Eksplane plugins for agents.",
+  "owner": { "name": "khalidsaidi" },
+  "plugins": [
+    { "name": "eksplane", "source": "./plugins/eksplane", "description": "Run the Eksplane AWS/EKS platform with an agent: setup, environments, app onboarding, deploys and plan review, with read-only config and plan checks and guardrails for production." }
+  ]
+}
