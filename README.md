@@ -205,7 +205,7 @@ bash aws/terraform/deploy_cluster.sh --help
 bash aws/terraform/deploy_environment.sh --help
 ```
 
-The entry points preview commands unless execution is selected. Environment selection supports `--environments dev,demo`. `EKSPLANE_REGIONS` and `EKSPLANE_ENVIRONMENTS` set interactive choices; the former `PRODPLANE_REGIONS` and `PRODPLANE_ENVIRONMENTS` names are still read.
+The entry points preview commands unless execution is selected. Environment selection supports `--environments dev,demo`. `EKSPLANE_REGIONS` and `EKSPLANE_ENVIRONMENTS` set interactive choices.
 
 Use Terraform 1.7+, Bash, AWS CLI, kubectl and jq for infrastructure operations. Build runners need the tools used by their selected recipe. The image recipe requires Docker and AWS CLI; the deployment recipe requires AWS CLI and Helm 3.12+. The caller supplies the runner image.
 
