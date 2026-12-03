@@ -1,0 +1,32 @@
+[project]
+name = "eksplane-mcp"
+version = "0.3.0"
+description = "Eksplane MCP server: docs, configuration checks and plan review for the Eksplane AWS/EKS platform"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+authors = [{ name = "Khalid Saidi" }]
+keywords = ["mcp", "terraform", "eks", "aws", "platform-engineering"]
+dependencies = [
+  "mcp>=2.3,<3",
+  "python-hcl2>=7,<9",
+  "jsonschema>=4.20,<5",
+  "pyyaml>=6,<7",
+]
+
+[project.optional-dependencies]
+http = ["uvicorn>=0.30"]
+
+[project.urls]
+Homepage = "https://eksplane.xyz"
+Repository = "https://github.com/khalidsaidi/eksplane"
+
+[project.scripts]
+eksplane-mcp = "eksplane_mcp.server:main"
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/eksplane_mcp"]

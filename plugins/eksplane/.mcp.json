@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "eksplane": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/khalidsaidi/eksplane@v0.3.0#subdirectory=mcp-server", "eksplane-mcp"]
+    }
+  }
+}

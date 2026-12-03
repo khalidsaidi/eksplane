@@ -3,6 +3,9 @@
 *.tfstate
 *.tfstate.*
 *.tfplan
+tfplan
+tfplan.json
+*.tfplan.json
 crash.log
 crash.*.log
 override.tf
@@ -49,3 +52,6 @@ __pycache__/
 *.local.json
 aws/terraform/scripts/route_records.json
 output/
+*.egg-info/
+dist/
+build/

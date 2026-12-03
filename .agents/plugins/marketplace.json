@@ -1,0 +1,12 @@
+{
+  "name": "eksplane",
+  "interface": { "displayName": "Eksplane" },
+  "plugins": [
+    {
+      "name": "eksplane",
+      "source": { "source": "local", "path": "./plugins/eksplane" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Developer Tools"
+    }
+  ]
+}
