@@ -5,7 +5,7 @@ Eksplane is an open-source, opinionated AWS/EKS application platform: Terraform 
 ## What it adds
 
 - **Skills:** `setup` (install the platform), `add-environment`, `onboard-app` (Dockerfile, chart values, ECR and CodeBuild projects), `deploy` (preview, apply non-production, release) and `review-plan` (explain destroys and replacements before an apply).
-- **The Eksplane MCP server** at `https://eksplane.xyz/mcp`: read-only tools that search the docs, describe component inputs, check tfvars and Helm values against Eksplane's contract, and review Terraform plans. It never applies changes, calls AWS or reads Terraform state, and pasted content is not stored.
+- **The hosted Eksplane MCP server** (eksplane.xyz): read-only tools that search the docs, describe component inputs, check tfvars and Helm values against Eksplane's contract, and review Terraform plans. It never applies changes, calls AWS or reads Terraform state, and pasted content is not stored.
 
 ## Use
 
@@ -15,8 +15,10 @@ For tools that read your checkout directly and a guard hook, install the optiona
 
 ## Links
 
-- Website and docs: https://eksplane.xyz
+- Documentation: https://github.com/khalidsaidi/eksplane/blob/main/docs/getting-started.md
+- Website: https://eksplane.xyz
 - Source: https://github.com/khalidsaidi/eksplane
 - Support: https://github.com/khalidsaidi/eksplane/issues
 - Privacy policy: https://eksplane.xyz/privacy/
+- Terms of service: https://eksplane.xyz/terms/
 - License: Apache-2.0
