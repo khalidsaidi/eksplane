@@ -226,6 +226,20 @@ class Protocol(unittest.TestCase):
             self.assertEqual(called.status_code, 200, called.text)
             self.assertIn("bastion_key_name", called.text)
 
+    def test_hosted_rate_limit_is_per_client(self):
+        from starlette.testclient import TestClient
+        from eksplane_mcp import hosted
+
+        body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+        headers = {"accept": "application/json, text/event-stream", "content-type": "application/json"}
+        with TestClient(hosted.app(server.build_server(False), limit=2)) as client:
+            first = {**headers, "x-forwarded-for": "198.51.100.1"}
+            codes = [client.post("/mcp", headers=first, json=body).status_code for _ in range(3)]
+            self.assertEqual(codes[2], 429)
+            other = client.post("/mcp", headers={**headers, "x-forwarded-for": "198.51.100.2"}, json=body)
+            self.assertNotEqual(other.status_code, 429)
+            self.assertEqual(client.get("/health").status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Eksplane: an opinionated AWS/EKS platform you run with Terraform</title>
+  <meta name="description" content="Eksplane is an open-source AWS/EKS application platform delivered as Terraform roots, deploy scripts and CodeBuild/Helm recipes, with an agent plugin and a read-only MCP server.">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header><div class="wrap">
+    <img src="/icon-192.png" alt=""><a class="name" href="/">Eksplane</a>
+    <nav><a href="https://github.com/khalidsaidi/eksplane">GitHub</a><a href="/support/">Support</a></nav>
+  </div></header>
+  <main><div class="wrap">
+    <h1>Your path to production on AWS.</h1>
+    <p class="lead">Eksplane is one opinionated EKS platform for running applications, delivered as Terraform roots, deploy scripts and CodeBuild/Helm recipes. You run it in your own AWS accounts. Configuration chooses the clusters, regions and environments; the architecture stays the same.</p>
+    <div class="cta">
+      <a class="button primary" href="https://github.com/khalidsaidi/eksplane/blob/main/docs/getting-started.md">Get started</a>
+      <a class="button secondary" href="https://github.com/khalidsaidi/eksplane/releases">Releases</a>
+    </div>
+
+    <h2>What you get</h2>
+    <div class="cards">
+      <div class="card"><h3>Private two-zone network</h3><p>Private worker nodes, NAT, Client VPN and a bastion for operators.</p></div>
+      <div class="card"><h3>EKS with the essentials</h3><p>Load balancer controller, EFS storage and CloudWatch container logging.</p></div>
+      <div class="card"><h3>Environments by configuration</h3><p>dev, staging, prod and more, each with its own namespace, resources and state.</p></div>
+      <div class="card"><h3>Delivery built in</h3><p>Paired CodeBuild image and release projects that build, push and Helm-deploy your app.</p></div>
+    </div>
+
+    <h2>Use it with an AI agent</h2>
+    <p>The Eksplane plugin teaches Claude Code and Codex to set up the platform, add environments, onboard applications, deploy and review plans. Production changes stay with the operator at a terminal.</p>
+    <pre><code>/plugin install eksplane --marketplace khalidsaidi/eksplane</code></pre>
+    <p>Or connect any MCP client to the hosted, read-only server. It searches the docs, explains component inputs, checks configuration and chart values, and reviews Terraform plans. It has no access to your AWS accounts.</p>
+    <pre><code>claude mcp add --transport http eksplane https://eksplane.xyz/mcp</code></pre>
+    <p><a href="/support/">All clients and tools →</a></p>
+  </div></main>
+  <footer><div class="wrap">Eksplane is open source under the Apache 2.0 license. · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a> · <a href="/support/">Support</a></div></footer>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support · Eksplane</title>
+  <meta name="description" content="Get help with Eksplane and connect the Eksplane MCP server to Claude, ChatGPT, Codex, Cursor and other AI tools.">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header><div class="wrap">
+    <img src="/icon-192.png" alt=""><a class="name" href="/">Eksplane</a>
+    <nav><a href="https://github.com/khalidsaidi/eksplane">GitHub</a><a href="/support/">Support</a></nav>
+  </div></header>
+  <main><div class="wrap">
+    <h1>Support</h1>
+    <p class="lead">Questions, bugs and requests go to <a href="https://github.com/khalidsaidi/eksplane/issues">GitHub issues</a>. Please don't post account IDs, secrets or configuration values there.</p>
+
+    <h2>Install the platform</h2>
+    <p>Follow <a href="https://github.com/khalidsaidi/eksplane/blob/main/docs/getting-started.md">the getting-started guide</a>: AWS prerequisites, network, private cluster, your application and its first release.</p>
+
+    <h2>Use Eksplane from an AI assistant</h2>
+    <p>The MCP server at <code>https://eksplane.xyz/mcp</code> needs no account or key. All of its tools are read-only, and it cannot reach your AWS accounts.</p>
+    <table>
+      <tr><th>Tool</th><th>What it does</th></tr>
+      <tr><td><code>search_docs</code></td><td>Searches the Eksplane docs and links to the source</td></tr>
+      <tr><td><code>list_components</code></td><td>The nine Terraform components, their apply order, config paths and state keys</td></tr>
+      <tr><td><code>describe_inputs</code></td><td>A component's inputs: type, default, whether required, validation rules</td></tr>
+      <tr><td><code>check_tfvars</code></td><td>Checks a tfvars file against Eksplane's contract and validation rules</td></tr>
+      <tr><td><code>check_chart_values</code></td><td>Checks workload chart values against the chart's schema</td></tr>
+      <tr><td><code>review_plan</code></td><td>Flags destroys and replacements in a Terraform plan, without returning values</td></tr>
+      <tr><td><code>release_info</code></td><td>The current release and its requirements</td></tr>
+    </table>
+    <p><strong>Claude Code:</strong></p>
+    <pre><code>claude mcp add --transport http eksplane https://eksplane.xyz/mcp</code></pre>
+    <p><strong>Other MCP clients:</strong></p>
+    <pre><code>{"mcpServers": {"eksplane": {"url": "https://eksplane.xyz/mcp"}}}</code></pre>
+    <p>For work inside your Eksplane checkout, install the agent plugin instead. It adds skills, local tools that read your configuration files, and, in Claude Code, a guard against production changes.</p>
+    <pre><code>/plugin install eksplane --marketplace khalidsaidi/eksplane
+codex plugin marketplace add khalidsaidi/eksplane &amp;&amp; codex plugin add eksplane@eksplane</code></pre>
+
+    <h2>Limits</h2>
+    <p>The hosted server accepts up to 120 requests a minute per client and 5 MB per input. Its checks cover Eksplane's own contract. AWS provider rules and your real resources are checked only by <code>terraform plan</code>.</p>
+  </div></main>
+  <footer><div class="wrap">Eksplane is open source under the Apache 2.0 license. · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a> · <a href="/support/">Support</a></div></footer>
+</body>
+</html>

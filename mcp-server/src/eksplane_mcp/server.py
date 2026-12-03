@@ -45,6 +45,7 @@ def _result(fn, *args, **kwargs):
 
 def build_server(local: bool) -> MCPServer:
     server = MCPServer(
+        log_level="INFO" if local else "WARNING",  # hosted: never log request contents
         name="eksplane",
         title="Eksplane",
         description="Docs, configuration checks and plan review for the Eksplane AWS/EKS platform.",
