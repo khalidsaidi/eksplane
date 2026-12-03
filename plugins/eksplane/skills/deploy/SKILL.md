@@ -26,13 +26,7 @@ All changes go through the scripts in `aws/terraform/`. Without `--execute` they
 1. Apply `app_deploy` so both projects use the new `source_version` and `IMAGE_TAG`.
 2. Start **only** `<env>-image` with `deploy_environment.sh ... --environments <env> --start-codebuilds`. Wait until CodeBuild reports **SUCCEEDED**. Logs are in `/aws/codebuild/<env>/image`. An image tag existing doesn't prove the build succeeded.
 3. Then start **only** `<env>-release` and wait for **SUCCEEDED**. Logs are in `/aws/codebuild/<env>/release`. Starting both at once does not order them.
-4. Verify:
-
-   ```bash
-   helm status <release> -n <env>
-   kubectl -n <env> get deployments,pods,services
-   kubectl -n <env> logs -l app.kubernetes.io/instance=<release> --tail=100
-   ```
+4. **Verify** from the bastion with Helm and kubectl: the release's status in the environment's namespace, that its deployments, pods and services are up, and the latest log lines of the pods labelled `app.kubernetes.io/instance` with the release name.
 
    If a release failed, read the release log first. With `HELM_ATOMIC=true`, Helm has already rolled back the chart. Application data changes are not reversed.
 
