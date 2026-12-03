@@ -37,12 +37,25 @@ export -f terraform aws curl kubectl
 '''
 
 
-def run_script(script, args, answers="", extra_env=None):
+def run_script(script, args, answers="", extra_env=None, terminal=False, mocks=MOCKS):
+    """Run a script with mocks. With terminal=True, stdin is a pseudo-terminal that
+    first answers the 'yes-prod' prompt, then supplies answers, then end-of-input."""
     env = dict(os.environ, **(extra_env or {}))
-    result = subprocess.run(
-        ["bash", "-c", MOCKS + 'bash "$@"', "mock-run", str(ROOT / script), *args],
-        cwd=ROOT, env=env, input=answers, text=True, capture_output=True, timeout=10,
-    )
+    command = ["bash", "-c", mocks + 'bash "$@"', "mock-run", str(ROOT / script), *args]
+    if not terminal:
+        result = subprocess.run(command, cwd=ROOT, env=env, input=answers, text=True,
+                                capture_output=True, timeout=10)
+    else:
+        master, slave = pty.openpty()
+        try:
+            process = subprocess.Popen(command, cwd=ROOT, env=env, stdin=slave,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            os.close(slave)
+            os.write(master, ("yes-prod\n" + answers).encode() + b"\x04" * 8)
+            stdout, stderr = process.communicate(timeout=10)
+        finally:
+            os.close(master)
+        result = subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
     if "UNEXPECTED_" in result.stdout + result.stderr:
         raise AssertionError(result.stdout + result.stderr)
     return result
@@ -195,7 +208,7 @@ export -f terraform aws
                 "no\n" if answer == "reject" else "")
             with self.subTest(destroy=destroy, answer=answer):
                 result = run_script("aws/terraform/deploy_environment.sh",
-                                    base + (["--destroy"] if destroy else []), text)
+                                    base + (["--destroy"] if destroy else []), text, terminal=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 verb = "destroy" if destroy else "apply"
                 self.assertEqual(result.stdout.count(f"MOCK_TERRAFORM {verb}\n"), int(approved))
@@ -208,12 +221,13 @@ export -f terraform aws
 
     def test_environment_partial_empty_and_failed_runs(self):
         common = ["--cluster-env", "prod", "--region", "us-east-1", "--environments", "prod", "--execute"]
-        partial = run_script("aws/terraform/deploy_environment.sh", common, "apply-prod\nno\nno\nno\n")
+        partial = run_script("aws/terraform/deploy_environment.sh", common, "apply-prod\nno\nno\nno\n",
+                             terminal=True)
         self.assertIn("PARTIALLY COMPLETED", partial.stdout)
         self.assertIn("Completed: 1; skipped: 3", partial.stdout)
         empty = run_script("aws/terraform/deploy_environment.sh",
                            ["--cluster-env", "prod", "--region", "us-east-1",
-                            "--environments", "not-configured", "--execute"])
+                            "--environments", "not-configured", "--execute"], terminal=True)
         self.assertIn("NO ENVIRONMENT OPERATIONS EXECUTED", empty.stdout)
         mixed = run_script("aws/terraform/deploy_environment.sh",
                            ["--cluster-env", "non-prod", "--region", "us-east-1",
@@ -222,7 +236,7 @@ export -f terraform aws
         self.assertIn("PARTIALLY COMPLETED", mixed.stdout)
         self.assertIn("Unconfigured target: app_deploy/non-prod/not-configured/us-east-1", mixed.stdout)
         failed = run_script("aws/terraform/deploy_environment.sh", common + ["--component", "app_deploy"],
-                            "apply-prod\n", {"FAIL_APPLY": "1"})
+                            "apply-prod\n", {"FAIL_APPLY": "1"}, terminal=True)
         self.assertNotEqual(failed.returncode, 0)
         self.assertNotIn("ENVIRONMENT RESOURCES DEPLOYED", failed.stdout)
 
@@ -240,9 +254,9 @@ export -f terraform aws
         for cluster, destroy in itertools.product(("prod", "non-prod"), (False, True)):
             args = ["--cluster-env", cluster, "--region", "us-east-1", "--component", "security",
                     "--execute", "--auto-approve"] + (["--destroy"] if destroy else [])
-            result = subprocess.run(["bash", "-c", mocks + 'bash "$@"', "mock",
-                                     str(ROOT / "aws/terraform/deploy_cluster.sh"), *args],
-                                    input="", capture_output=True, text=True, check=True)
+            result = run_script("aws/terraform/deploy_cluster.sh", args, mocks=mocks,
+                                terminal=cluster == "prod")
+            self.assertEqual(result.returncode, 0, result.stderr)
             verb = "destroy" if destroy else "apply"
             commands = [line for line in result.stdout.splitlines() if line.startswith("TF_ARGS " + verb)]
             self.assertEqual(len(commands), 1)
@@ -264,7 +278,7 @@ export -f terraform aws
             args = ["--cluster-env", "prod", "--region", "us-east-1", "--execute"]
             if auto:
                 args.append("--auto-approve")
-            result = run_script("aws/terraform/deploy_network.sh", args, answer)
+            result = run_script("aws/terraform/deploy_network.sh", args, answer, terminal=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.count("MOCK_TERRAFORM apply\n"), int(answer == "apply-prod\n"))
             if answer != "apply-prod\n":
@@ -274,7 +288,7 @@ export -f terraform aws
     def test_network_destroy_approval_and_nonprod_eof(self):
         common = ["--cluster-env", "prod", "--region", "us-east-1", "--destroy", "--execute"]
         for answer in ("destroy-prod-confirm\n", "no\n", ""):
-            result = run_script("aws/terraform/deploy_network.sh", common, answer)
+            result = run_script("aws/terraform/deploy_network.sh", common, answer, terminal=True)
             approved = answer.startswith("destroy-prod-confirm")
             self.assertEqual(result.stdout.count("MOCK_TERRAFORM destroy\n"), int(approved))
             self.assertIn("NETWORK INFRASTRUCTURE DESTROYED" if approved else "NETWORK OPERATIONS SKIPPED",
@@ -287,6 +301,29 @@ export -f terraform aws
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("OPERATIONS SKIPPED", result.stdout)
             self.assertNotIn("MOCK_TERRAFORM apply", result.stdout)
+
+    def test_production_changes_require_a_terminal(self):
+        cases = [("network", []), ("cluster", []), ("environment", ["--environments", "prod"]),
+                 ("network", ["--destroy"]), ("cluster", ["--destroy"]),
+                 ("environment", ["--environments", "prod", "--destroy"])]
+        for script, extra in cases:
+            for answers in ("", "yes-prod\napply-prod\ndestroy-prod-confirm\nyes\n"):
+                with self.subTest(script=script, extra=extra, answers=answers):
+                    args = ["--cluster-env", "prod", "--region", "us-east-1", "--execute",
+                            "--auto-approve", *extra]
+                    result = run_script(f"aws/terraform/deploy_{script}.sh", args, answers)
+                    self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                    self.assertIn("require an operator at a terminal", result.stderr)
+                    self.assertNotIn("MOCK_TERRAFORM", result.stdout)
+        builds = run_script("aws/terraform/deploy_environment.sh",
+                            ["--cluster-env", "prod", "--region", "us-east-1",
+                             "--environments", "prod", "--start-codebuilds"], "yes-prod\n")
+        self.assertEqual(builds.returncode, 2, builds.stdout + builds.stderr)
+        self.assertIn("require an operator at a terminal", builds.stderr)
+        preview = run_script("aws/terraform/deploy_network.sh",
+                             ["--cluster-env", "prod", "--region", "us-east-1"])
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        self.assertNotIn("MOCK_TERRAFORM", preview.stdout)
 
     def test_production_terminal_waits_for_each_existing_confirmation(self):
         master, slave = pty.openpty()

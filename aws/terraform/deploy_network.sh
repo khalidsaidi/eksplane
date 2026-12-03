@@ -110,8 +110,13 @@ validate_target_inputs
 if [[ -n "$CLUSTER_ENV" && -n "$REGION" ]]; then
   INTERACTIVE=false
 
-  # Production safeguards for non-interactive mode
+  # Production safeguards for command-line mode
   if [ "$CLUSTER_ENV" = "prod" ]; then
+    # Production changes need an operator at a terminal, not piped or scripted input.
+    if { [ "$EXECUTE" = true ] || [ "${START_CODEBUILDS:-false}" = true ]; } && [ ! -t 0 ]; then
+      echo "Production changes require an operator at a terminal. Run this command yourself in an interactive shell." >&2
+      exit 2
+    fi
     if [ -t 0 ]; then  # Only if stdin is a terminal
       echo -e "\033[1;31mWARNING: You are targeting PRODUCTION resources!\033[0m"
       echo -e "Cluster Environment: \033[1;31m$CLUSTER_ENV\033[0m"

@@ -24,7 +24,7 @@ Remove application workloads and environment resources before tearing down their
 
 Full environment teardown removes its namespace first so workloads release namespaced claims. The environment's infrastructure retention policies can still block destructive operations. A storage-only teardown requires stopping its consumers.
 
-Automatic approval applies only to non-production. Production network/environment applies require `apply-prod`; production cluster operations retain Terraform's confirmation even if `--auto-approve` is supplied. The selected region and cluster class override conflicting values in the target variables file. The scripts resolve their Terraform root from their own path. Without execution selected they show commands. Region/environment menu choices can be set through `EKSPLANE_REGIONS` and `EKSPLANE_ENVIRONMENTS`.
+Automatic approval applies only to non-production. Production `--execute` and `--start-codebuilds` runs require an operator at a terminal: with piped or scripted input, including runs by automation or AI agents, they exit before any change. Production network/environment applies require `apply-prod`; production cluster operations retain Terraform's confirmation even if `--auto-approve` is supplied. The selected region and cluster class override conflicting values in the target variables file. The scripts resolve their Terraform root from their own path. Without execution selected they show commands. Region/environment menu choices can be set through `EKSPLANE_REGIONS` and `EKSPLANE_ENVIRONMENTS`.
 
 ## Inputs and state
 
