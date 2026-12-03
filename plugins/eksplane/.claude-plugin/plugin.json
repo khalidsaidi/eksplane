@@ -17,6 +17,5 @@
     "codebuild",
     "helm",
     "mcp"
-  ],
-  "privacyPolicyUrl": "https://eksplane.xyz/privacy/"
+  ]
 }
