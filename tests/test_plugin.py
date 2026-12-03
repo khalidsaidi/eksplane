@@ -39,6 +39,7 @@ class Manifests(unittest.TestCase):
             args = json.loads(config.read_text())["mcpServers"]["eksplane"]["args"]
             self.assertIn(f"git+https://github.com/khalidsaidi/eksplane@v{version}#subdirectory=mcp-server", args)
         self.assertIn(f"--branch v{version} ", (ROOT / "docs/getting-started.md").read_text())
+        self.assertEqual(json.loads((ROOT / "server.json").read_text())["version"], version)
 
     def test_skills_have_frontmatter(self):
         skills = sorted(p.parent.name for p in (PLUGIN / "skills").glob("*/SKILL.md"))

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy · Eksplane</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header><div class="wrap">
+    <img src="/icon-192.png" alt=""><a class="name" href="/">Eksplane</a>
+    <nav><a href="https://github.com/khalidsaidi/eksplane">GitHub</a><a href="/support/">Support</a></nav>
+  </div></header>
+  <main><div class="wrap">
+    <h1>Privacy</h1>
+    <p class="lead">No accounts, no ads, no tracking, nothing sold.</p>
+
+    <h2>This website</h2>
+    <p>The pages are static files. They set no cookies and run no analytics.</p>
+
+    <h2>The MCP server</h2>
+    <p>When an AI assistant uses the server at <code>/mcp</code>, it sends the tool's inputs, for example a tfvars file or a Terraform plan to check. The server checks them in memory, returns the result and keeps nothing. It doesn't store, log or share what you send, and doesn't use it to train anything.</p>
+    <p>Our hosting provider, Google Cloud, keeps standard request logs (time, path, response code, IP address and user agent) for about 30 days for operations and abuse prevention. Request contents are not logged. To enforce rate limits, the server counts requests per IP address in memory for one minute.</p>
+    <p>Configuration and plans can contain account IDs and secret values. Remove secrets before sending them. Plan reviews return only resource addresses, types and actions, never values.</p>
+
+    <h2>The agent plugin</h2>
+    <p>The plugin and its local MCP server run on your computer and read only your local checkout. They send nothing to Eksplane.</p>
+
+    <h2>Contact</h2>
+    <p>Open a <a href="https://github.com/khalidsaidi/eksplane/issues">GitHub issue</a>. This page may change; the current version is always here.</p>
+  </div></main>
+  <footer><div class="wrap">Eksplane is open source under the Apache 2.0 license. · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a> · <a href="/support/">Support</a></div></footer>
+</body>
+</html>

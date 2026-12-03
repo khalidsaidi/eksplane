@@ -1,0 +1,9 @@
+# Eksplane
+
+> Eksplane is an open-source, opinionated AWS/EKS application platform delivered as Terraform roots, deploy scripts and CodeBuild/Helm delivery recipes. Operators run it in their own AWS accounts; configuration selects clusters, regions and environments.
+
+- [Source and docs](https://github.com/khalidsaidi/eksplane): README, getting started, configuration contracts
+- [Getting started](https://github.com/khalidsaidi/eksplane/blob/main/docs/getting-started.md): install the platform and deploy an application
+- [MCP server](https://eksplane.xyz/mcp): read-only, no auth. Tools: search_docs, list_components, describe_inputs, check_tfvars, check_chart_values, review_plan, release_info
+- [Agent plugin](https://github.com/khalidsaidi/eksplane/tree/main/plugins/eksplane): Claude Code and Codex skills, local checks and a production guard
+- [Support](https://eksplane.xyz/support/)

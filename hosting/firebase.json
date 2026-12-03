@@ -1,0 +1,19 @@
+{
+  "hosting": {
+    "public": "public",
+    "cleanUrls": true,
+    "trailingSlash": true,
+    "headers": [
+      { "source": "**", "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ] },
+      { "source": "/.well-known/**", "headers": [{ "key": "Content-Type", "value": "text/plain; charset=utf-8" }] }
+    ],
+    "rewrites": [
+      { "source": "/mcp", "run": { "serviceId": "eksplane-mcp", "region": "us-central1" } },
+      { "source": "/mcp/**", "run": { "serviceId": "eksplane-mcp", "region": "us-central1" } },
+      { "source": "/health", "run": { "serviceId": "eksplane-mcp", "region": "us-central1" } }
+    ]
+  }
+}
