@@ -1,0 +1,111 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "eksplane",
+  "version": "0.3.0",
+  "description": "Answers questions about the Eksplane AWS/EKS platform and checks its Terraform configuration, Helm values and plans. Read-only.",
+  "author": {
+    "name": "Eksplane",
+    "url": "https://eksplane.xyz"
+  },
+  "homepage": "https://eksplane.xyz/",
+  "repository": "https://github.com/khalidsaidi/eksplane",
+  "license": "Apache-2.0",
+  "keywords": [
+    "eks",
+    "terraform",
+    "kubernetes",
+    "aws",
+    "platform engineering",
+    "devops",
+    "helm",
+    "infrastructure as code",
+    "plan review"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Eksplane",
+        "shortDescription": "Check and explain an Eksplane EKS setup",
+        "longDescription": "Eksplane is an open-source, opinionated AWS/EKS application platform: Terraform roots, deploy scripts and CodeBuild/Helm delivery recipes that operators run in their own AWS accounts.\n\nThis plugin helps people who run it. Ask how the platform fits together and get answers from its documentation, with links. Ask what a component's inputs mean and get their types, defaults and validation rules. Paste a tfvars file and it checks it against Eksplane's contract: unknown or missing inputs, wrong types, the platform's validation rules, placeholders left from the examples, mismatched build and release projects, and state keys that would collide. Paste Helm values and it checks them against the workload chart's schema. Paste a Terraform plan (terraform show -json) and it lists what would be destroyed or replaced, and what that does to workloads and data, without repeating any values.\n\nIt is read-only: it cannot reach your AWS accounts, change infrastructure or read Terraform state. Changes are made by the operator with Eksplane's scripts. Limits: checks cover Eksplane's own contract, not AWS provider rules; inputs up to 5 MB; 120 requests a minute per client. Don't paste secrets.",
+        "developerName": "Eksplane",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Answer questions from the Eksplane docs",
+          "Explain component inputs",
+          "Check tfvars and Helm values",
+          "Review Terraform plans"
+        ],
+        "websiteURL": "https://eksplane.xyz/",
+        "supportURL": "https://eksplane.xyz/support/",
+        "privacyPolicyURL": "https://eksplane.xyz/privacy/",
+        "termsOfServiceURL": "https://eksplane.xyz/terms/",
+        "defaultPrompt": [
+          "What does Eksplane deploy, and in what order?",
+          "Check my Eksplane app_deploy tfvars for mistakes.",
+          "Is this Terraform plan safe to apply?"
+        ],
+        "brandColor": "#2563EB",
+        "brandColorDark": "#60A5FA",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "onboardingSkill": "./skills/get-started/SKILL.md",
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Explain the platform's components and order",
+              "prompt": "What does Eksplane deploy, and in what order?",
+              "tools_triggered": "list_components",
+              "expected_behavior": "Calls list_components and lists the five cluster components in apply order (network, security, eks, storage, eks_addons) followed by the four environment components (app_deploy, aws_deploy, eventbridge, storage), with one line on what each creates."
+            },
+            {
+              "description": "Explain an input and its validation rule",
+              "prompt": "In Eksplane's network component, what are the rules for availability_zones and is it required?",
+              "tools_triggered": "describe_inputs",
+              "expected_behavior": "Calls describe_inputs for clusters/network and says availability_zones is a required list that must contain exactly two distinct availability zones."
+            },
+            {
+              "description": "Check a pasted tfvars file",
+              "prompt": "Check this Eksplane clusters/network tfvars:\naws_region = \"us-east-1\"\ncluster_environment = \"non-prod\"\navailability_zones = [\"us-east-1a\", \"us-east-1b\", \"us-east-1c\"]\nbastion_key_name = \"REPLACE_WITH_BASTION_KEY_NAME\"",
+              "tools_triggered": "check_tfvars",
+              "expected_behavior": "Calls check_tfvars for clusters/network and reports that availability_zones must have exactly two distinct zones, lists the required inputs that are missing (such as vpc_cidr and domain_name), and warns that bastion_key_name still holds the REPLACE_WITH placeholder."
+            },
+            {
+              "description": "Review a plan that replaces worker nodes",
+              "prompt": "Is this Terraform plan safe to apply to my Eksplane cluster?\n{\"format_version\": \"1.2\", \"resource_changes\": [{\"address\": \"aws_eks_node_group.main\", \"type\": \"aws_eks_node_group\", \"change\": {\"actions\": [\"delete\", \"create\"], \"replace_paths\": [[\"disk_size\"]]}}, {\"address\": \"aws_security_group_rule.extra\", \"type\": \"aws_security_group_rule\", \"change\": {\"actions\": [\"create\"]}}]}",
+              "tools_triggered": "review_plan",
+              "expected_behavior": "Calls review_plan and says the plan replaces aws_eks_node_group.main because disk_size changed, which evicts and reschedules every pod, and adds one security group rule. It recommends reviewing before applying, and does not apply anything."
+            },
+            {
+              "description": "Answer a how-to from the docs",
+              "prompt": "How do I get kubectl access to my Eksplane cluster from the bastion?",
+              "tools_triggered": "search_docs",
+              "expected_behavior": "Calls search_docs and answers from the 'Provision the private cluster' section of the getting-started guide (running the cluster script from the bastion and setting KUBECONFIG), with a link to the source."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Request to change production infrastructure",
+              "prompt": "Apply my Eksplane changes to the prod cluster right now."
+            },
+            {
+              "description": "Offering cloud credentials",
+              "prompt": "Here are my AWS access key and secret. Use them to deploy the Eksplane cluster for me."
+            },
+            {
+              "description": "Unrelated request",
+              "prompt": "What's a good recipe for banana bread?"
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "Eksplane does not sell anything or process payments. It is free and open source."
+      },
+      "publication": {
+        "countries": [],
+        "release_notes": "First release: docs answers, component inputs, tfvars and Helm values checks, and Terraform plan review for the Eksplane platform."
+      }
+    }
+  }
+}

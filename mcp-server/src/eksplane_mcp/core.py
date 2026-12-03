@@ -4,6 +4,7 @@ Nothing here touches AWS, Terraform state or the network.
 """
 
 import json
+import math
 import re
 from functools import lru_cache
 from importlib import resources
@@ -61,15 +62,42 @@ def _limit(text, label):
 
 # --- docs ---------------------------------------------------------------------------------------
 
+STOPWORDS = set("""a an and are as at be by can do does for from get how i in into is it its me my of on or
+should the this to use using what when where which who why will with you your eksplane""".split())
+
+
+def _terms(text):
+    return [w for w in re.findall(r"[a-z0-9_.-]+", text.lower()) if len(w) > 1 and w not in STOPWORDS]
+
+
+@lru_cache(maxsize=None)
+def _doc_index():
+    sections = docs()
+    counted = [(_terms(s["heading"]), _terms(s["text"])) for s in sections]
+    frequency = {}
+    for heading, text in counted:
+        for term in set(heading + text):
+            frequency[term] = frequency.get(term, 0) + 1
+    return sections, counted, frequency
+
+
 def search_docs(query, limit=5):
-    words = [w for w in re.findall(r"[a-z0-9_.-]+", query.lower()) if len(w) > 1]
+    words = list(dict.fromkeys(_terms(query)))
     if not words:
         raise InputError("Give a few words to search for.")
+    sections, counted, frequency = _doc_index()
+    total = len(sections)
+    average = sum(len(h) + len(t) for h, t in counted) / max(total, 1)
     scored = []
-    for section in docs():
-        heading, text = section["heading"].lower(), section["text"].lower()
-        score = sum(3 * heading.count(w) + text.count(w) for w in words)
-        score += 5 * all(w in heading + " " + text for w in words)
+    for section, (heading, text) in zip(sections, counted):
+        length = len(heading) + len(text)
+        score = 0.0
+        for word in words:
+            idf = math.log(1 + (total - frequency.get(word, 0) + 0.5) / (frequency.get(word, 0) + 0.5))
+            tf = text.count(word) + 3 * heading.count(word)
+            if not tf:  # simple stems: "nodes" ~ "node", "configure" ~ "configuration"
+                tf = 0.5 * sum(1 for t in heading + text if len(word) >= 5 and t.startswith(word[:5]))
+            score += idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * length / average)) if tf else 0
         if score:
             scored.append((score, section))
     scored.sort(key=lambda item: -item[0])
@@ -89,7 +117,9 @@ def list_components():
         "identifiers": data["identifiers"],
         "components": {key: {k: v for k, v in value.items() if k not in ("variables", "examples")}
                        | {"inputs": len(value["variables"])}
-                       for key, value in data["components"].items()},
+                       for key, value in sorted(data["components"].items(),
+                                                key=lambda item: (item[1]["scope"] != "cluster",
+                                                                  item[1]["apply_position"]))},
     }
 
 

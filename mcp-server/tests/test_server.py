@@ -144,6 +144,23 @@ class OtherChecks(unittest.TestCase):
             with self.assertRaises(core.InputError):
                 core.review_plan(bad)
 
+    def test_components_are_listed_in_apply_order(self):
+        self.assertEqual(list(core.list_components()["components"])[:3],
+                         ["clusters/network", "clusters/security", "clusters/eks"])
+        self.assertEqual(list(core.list_components()["components"])[5], "environments/app_deploy")
+
+    def test_docs_search_ranks_the_answering_section_first(self):
+        cases = {
+            "How do I get kubectl access to my Eksplane cluster from the bastion?": "3. Provision the private cluster",
+            "how do I add a staging environment": "Add another environment",
+            "how do I expose my app with an ingress and DNS": "6. Build, release and reach the application",
+        }
+        for query, heading in cases.items():
+            with self.subTest(query=query):
+                self.assertEqual(core.search_docs(query, 1)["results"][0]["heading"], heading)
+        with self.assertRaises(core.InputError):
+            core.search_docs("how do I")
+
     def test_docs_search_links_to_the_release(self):
         result = core.search_docs("bastion kubeconfig")
         self.assertTrue(result["results"])
