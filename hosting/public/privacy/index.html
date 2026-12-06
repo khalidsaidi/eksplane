@@ -21,7 +21,7 @@
 
     <h2>The MCP server</h2>
     <p>When an AI assistant uses the server at <code>/mcp</code>, it sends the tool's inputs, for example a tfvars file or a Terraform plan to check. The server checks them in memory, returns the result and keeps nothing. It doesn't store, log or share what you send, and doesn't use it to train anything.</p>
-    <p>Our hosting provider, Google Cloud, keeps standard request logs (time, path, response code, IP address and user agent) for about 30 days for operations and abuse prevention. Request contents are not logged. To enforce rate limits, the server counts requests per IP address in memory for one minute.</p>
+    <p>Our hosting provider, Google Cloud, keeps standard request logs (time, path, response code, IP address and user agent) for about 30 days for operations and abuse prevention. Request contents are not logged. To enforce rate limits, the server counts requests per IP address in memory for one minute. To see which tools are used, the server logs one line per connection or tool call with the tool's name and the assistant's product name from its user agent (for example <code>claude-code</code>), without the IP address or any input.</p>
     <p>Configuration and plans can contain account IDs and secret values. Remove secrets before sending them. Plan reviews return only resource addresses, types and actions, never values.</p>
 
     <h2>The agent plugin</h2>

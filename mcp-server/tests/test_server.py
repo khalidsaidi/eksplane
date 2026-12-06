@@ -244,6 +244,28 @@ class Protocol(unittest.TestCase):
             self.assertEqual(called.status_code, 200, called.text)
             self.assertIn("bastion_key_name", called.text)
 
+    def test_hosted_usage_counts_carry_no_inputs(self):
+        import io
+        from starlette.testclient import TestClient
+        from eksplane_mcp import hosted
+
+        stream = io.StringIO()
+        headers = {"accept": "application/json, text/event-stream", "content-type": "application/json",
+                   "user-agent": "claude-code/2.1 (cli)", "x-forwarded-for": "198.51.100.7"}
+        with TestClient(hosted.app(server.build_server(False), usage_stream=stream)) as client:
+            client.post("/mcp", headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+            called = client.post("/mcp", headers=headers, json={
+                "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                "params": {"name": "check_tfvars", "arguments": {"component": "clusters/network",
+                                                                 "content": "secret_marker = 1"}}})
+            self.assertEqual(called.status_code, 200, called.text)
+        lines = [json.loads(line) for line in stream.getvalue().splitlines()]
+        self.assertEqual(lines, [{"severity": "INFO", "message": "mcp_usage", "method": "tools/call",
+                                  "tool": "check_tfvars", "client": "claude-code"}])
+        self.assertNotIn("secret_marker", stream.getvalue())
+        self.assertNotIn("198.51.100.7", stream.getvalue())
+        self.assertEqual(hosted.client_name(""), "unknown")
+
     def test_hosted_rate_limit_is_per_client(self):
         from starlette.testclient import TestClient
         from eksplane_mcp import hosted
