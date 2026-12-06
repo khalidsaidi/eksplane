@@ -1,6 +1,9 @@
 """Hosted mode: stateless streamable HTTP at /mcp, a health check and a per-client rate limit."""
 
+import json
 import os
+import re
+import sys
 import time
 from collections import defaultdict, deque
 
@@ -34,7 +37,58 @@ class RateLimit(BaseHTTPMiddleware):
         return await call_next(request)
 
 
-def app(server, limit=RATE_LIMIT):
+def client_name(user_agent):
+    """The product part of a user agent ("claude-code", "Claude-User", "openai-mcp"), nothing that identifies a person."""
+    match = re.match(r"[A-Za-z][A-Za-z0-9._-]{0,39}", user_agent or "")
+    return match.group(0) if match else "unknown"
+
+
+def usage_events(body):
+    """(method, tool) for each JSON-RPC initialize or tools/call in a request body; arguments are never read."""
+    try:
+        messages = json.loads(body)
+    except ValueError:
+        return []
+    out = []
+    for message in messages if isinstance(messages, list) else [messages]:
+        if not isinstance(message, dict) or message.get("method") not in ("initialize", "tools/call"):
+            continue
+        params = message.get("params") if isinstance(message.get("params"), dict) else {}
+        tool = params.get("name") if message["method"] == "tools/call" else None
+        out.append((message["method"], tool if isinstance(tool, str) and len(tool) <= 64 else None))
+    return out
+
+
+class Usage:
+    """Writes one log line per initialize or tool call: method, tool name and client product. No IP, no inputs."""
+
+    def __init__(self, app, stream=None):
+        self.app, self.stream = app, stream
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope.get("method") != "POST" or not scope["path"].startswith("/mcp"):
+            return await self.app(scope, receive, send)
+        messages, body = [], b""
+        while True:
+            message = await receive()
+            messages.append(message)
+            if message["type"] != "http.request":
+                break
+            body += message.get("body", b"")
+            if not message.get("more_body"):
+                break
+        user_agent = dict(scope.get("headers") or []).get(b"user-agent", b"").decode("latin-1")
+        for method, tool in usage_events(body):
+            print(json.dumps({"severity": "INFO", "message": "mcp_usage", "method": method, "tool": tool,
+                              "client": client_name(user_agent)}), file=self.stream or sys.stdout, flush=True)
+
+        async def replay():
+            return messages.pop(0) if messages else await receive()
+
+        return await self.app(scope, replay, send)
+
+
+def app(server, limit=RATE_LIMIT, usage_stream=None):
     @server.custom_route("/health", methods=["GET"])
     async def health(request):
         return JSONResponse({"ok": True, "version": core.contracts()["version"]})
@@ -42,6 +96,7 @@ def app(server, limit=RATE_LIMIT):
     application = server.streamable_http_app(stateless_http=True, json_response=True, host="0.0.0.0",
                                              max_request_body_size=core.MAX_INPUT_BYTES + 512 * 1024)
     application.add_middleware(RateLimit, limit=limit)
+    application.add_middleware(Usage, stream=usage_stream)
     return application
 
 
