@@ -13,3 +13,5 @@ gcloud run deploy eksplane-mcp --source mcp-server --project eksplane-prod-fb7c7
 Redeploy the server after each release so its bundled docs and contracts match the tagged version.
 
 DNS (registrar: GoDaddy): `eksplane.xyz` A `199.36.158.100` and TXT `hosting-site=eksplane-prod-fb7c7f`; `www` CNAME `eksplane-prod-fb7c7f.web.app` (redirects to the apex).
+
+Tool use: `hosting/usage.sh [days]` counts connections and tool calls by day, tool and client from the server's `mcp_usage` log lines, which hold no IPs or inputs.
