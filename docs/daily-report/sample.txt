@@ -1,0 +1,64 @@
+Eksplane · 5 actions · real use not measurable yet · server up, ~$1/day wasted
+
+Yesterday (Dec 5) 68 crawlers and 3,079 requests from Claude apps touched the server, but we can't yet tell whether anyone used a tool. Fix the 60-second GET hang first: it is nearly all of the bill.
+
+Since yesterday: Counting tool calls since Dec 6 22:17 UTC · 6 new crawlers found the server · ChatGPT review: day 3, no decision
+
+ACTIONS
+1. [ACT] GET /mcp hangs for 60 s on every call
+   Evidence: 4,056 GETs since Dec 3, median 61.0 s; 41,712 billable instance-seconds on Dec 5 (Cloud Monitoring).
+   Why: About $1.05 a day (~$27–31 a month) for nothing; clients wait a minute.
+   Do: Return 405 to GET /mcp immediately (stateless server, no SSE stream).
+   https://github.com/khalidsaidi/eksplane/blob/main/mcp-server/src/eksplane_mcp/hosted.py
+   30 min · Claude, reply go
+
+2. [ACT] We can't tell whether anyone uses Eksplane
+   Evidence: Claude apps sent 115 requests in 30 min but only 1 tool call was logged; listings and outcomes aren't recorded; no per-person id.
+   Why: Without it every other number is a guess.
+   Do: Ship phase 1: log every MCP method and a coarse outcome, add the daily anonymous id, update the privacy page first.
+   https://github.com/khalidsaidi/eksplane/blob/main/docs/daily-report/architecture.md
+   ½ day · Claude, reply go
+
+3. [ACT] Docs name no EKS version; providers and charts a major behind
+   Evidence: EKS 1.34 standard support ended Dec 2; AWS provider capped < 6.0 (latest 6.75.0); load balancer controller chart 1.8.1 (latest 3.7.1).
+   Why: A new user's first apply picks an unsupported or untested combination.
+   Do: Recommend EKS 1.36 in the docs and examples; raise provider and chart pins in a tested PR.
+   https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html
+   ½ day · Claude, reply go
+
+4. [WATCH] Dependabot and secret scanning are off
+   Evidence: GitHub reports Dependabot alerts disabled and secret scanning disabled for khalidsaidi/eksplane.
+   Why: A leaked key or vulnerable dependency would go unnoticed.
+   Do: Turn on Dependabot alerts, secret scanning and push protection.
+   https://github.com/khalidsaidi/eksplane/settings/security_analysis
+   5 min · You
+
+5. [WATCH] Registry signing key exists on one machine
+   Evidence: ~/.config/eksplane/mcp-registry-ed25519.pem, no backup.
+   Why: Losing it means re-proving the domain before the next registry publish.
+   Do: Store it in Secret Manager in eksplane-prod-fb7c7f.
+   https://console.cloud.google.com/security/secret-manager?project=eksplane-prod-fb7c7f
+   5 min · You
+
+FUNNEL (Dec 5 vs Dec 4; server launched Dec 3)
+  Seen                    68 crawlers · 1,540 requests  (was 85 · 1,362 on Dec 4)  [server logs]
+  Seen · Google           not measured yet  [Search Console not set up (phase 3)]
+  Evaluated · GitHub      4 views · 4 people  (was 2 · 2 on Dec 4)  [GitHub traffic]
+  Evaluated · site        not measured yet  [no page logs (phase 3)]
+  Installed · clones      42 · 26 cloners  (was 53 · 28 on Dec 4)  [GitHub; mostly automated]
+  Activated · assistants  Claude 3,079 requests · ChatGPT 0 · Codex 0  (was Claude 4,558 on Dec 4)  [server logs; tool calls not counted before Dec 6]
+  Got value               not measured yet  [outcome per call (phase 1)]
+  Came back               not measured yet  [needs an anonymous id (phase 1)]
+  Spread                  0 stars · 0 forks · 1 mention  [GitHub; mention is a registry mirror]
+
+WINS
+  - 117 different directories and crawlers have found the server since Dec 3 (MCP Registry listing is active).
+  - Claude directory connector and plugin are published; the plugin shows its icon.
+
+OK All clear: 0 server errors, 0 rate-limit hits, server 0.3.0 = latest release, TLS 87 days, domain 362 days, CI green.
+
+SOURCES AND GAPS
+  Server logs: Cloud Run request logs and mcp_usage lines, ~2 min lag; Claude traffic comes through Anthropic's proxy, so people can't be counted
+  GitHub: traffic API, 14-day window, ~1 day lag
+  Cost: estimate: billable instance time × list price; billing export not set up
+  Not measured: site visitors, Google search, install clicks, outcomes, returning users, uptime probe
