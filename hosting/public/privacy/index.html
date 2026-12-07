@@ -14,22 +14,28 @@
   </div></header>
   <main><div class="wrap">
     <h1>Privacy</h1>
-    <p class="lead">No accounts, no ads, no tracking, nothing sold.</p>
+    <p class="lead">No accounts, no ads, no cookies, nothing sold.</p>
 
     <h2>This website</h2>
-    <p>The pages are static files. They set no cookies and run no analytics.</p>
+    <p>The pages are static files and set no cookies. To count visits, the pages send <a href="https://posthog.com">PostHog</a> (United States) a page view and a few named clicks, such as "copied the Claude install command" or "opened the repository". PostHog counts visitors in cookieless mode: it combines the IP address and browser details with a value that is reset every day, so visits on different days cannot be linked and nothing is stored in your browser. There is no session recording.</p>
 
     <h2>The MCP server</h2>
     <p>When an AI assistant uses the server at <code>/mcp</code>, it sends the tool's inputs, for example a tfvars file or a Terraform plan to check. The server checks them in memory, returns the result and keeps nothing. It doesn't store, log or share what you send, and doesn't use it to train anything.</p>
-    <p>Our hosting provider, Google Cloud, keeps standard request logs (time, path, response code, IP address and user agent) for about 30 days for operations and abuse prevention. Request contents are not logged. To enforce rate limits, the server counts requests per IP address in memory for one minute. To see which tools are used, the server logs one line per connection or tool call with the tool's name and the assistant's product name from its user agent (for example <code>claude-code</code>), without the IP address or any input.</p>
+    <p>Our hosting provider, Google Cloud, keeps standard request logs (time, path, response code, IP address and user agent) for about 30 days for operations and abuse prevention. Request contents are not logged. To enforce rate limits, the server counts requests per IP address in memory for one minute.</p>
+    <p>To see how the tools are used, the server records, for each request, the method, the tool's name, the assistant's product name from its user agent (for example <code>claude-code</code>) and a coarse outcome computed from the result: for example "passed", "3 errors", "no search result", a plan verdict with its counts, or the names of failing settings from Eksplane's public schema. It writes the method, tool and product name to its own log and sends all of it to PostHog. Until 14 December 2026 the log also lists the names, never the values, of the request headers assistants send. It never records or sends what you submitted, your IP address or any identifier for you.</p>
+    <p>If the server itself fails, it sends an error report to <a href="https://sentry.io">Sentry</a> (United States) with the program's stack trace. Error reports contain no request content, no error message text and no IP address.</p>
     <p>Configuration and plans can contain account IDs and secret values. Remove secrets before sending them. Plan reviews return only resource addresses, types and actions, never values.</p>
 
     <h2>The agent plugin</h2>
     <p>The plugin and its local MCP server run on your computer and read only your local checkout. They send nothing to Eksplane.</p>
 
+    <h2>Service providers</h2>
+    <p>Google Cloud and Firebase (hosting), PostHog (usage statistics) and Sentry (error reports) process the data described above on our behalf.</p>
+
     <h2>Contact</h2>
     <p>Open a <a href="https://github.com/khalidsaidi/eksplane/issues">GitHub issue</a>. This page may change; the current version is always here.</p>
   </div></main>
   <footer><div class="wrap">Eksplane is open source under the Apache 2.0 license. · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a> · <a href="/support/">Support</a></div></footer>
+  <script src="/analytics.js" defer></script>
 </body>
 </html>
