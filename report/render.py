@@ -19,6 +19,12 @@ def _date_label(iso):
     return d.strftime("%A, %B ") + str(d.day)
 
 
+def _status(v):
+    if v.get("skipped"):
+        return esc(v["skipped"])
+    return ("read " + esc(v["as_of"][11:16]) + " UTC") if v["ok"] else "failed: " + esc(v["error"])
+
+
 def html_report(m):
     td = "padding:8px 10px 8px 0;border-bottom:1px solid #e3e3e3;vertical-align:top"
     h2 = "margin:26px 0 8px;font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:#555"
@@ -51,7 +57,7 @@ def html_report(m):
              f"font-size:14px'><strong>OK</strong> · All clear: {esc(', '.join(m['clear']))}</div>") if m["clear"] else ""
     foot = "".join(
         f"<tr><td style='padding:3px 10px 3px 0;vertical-align:top;white-space:nowrap'><strong>{esc(k)}</strong></td>"
-        f"<td style='padding:3px 0'>{'read ' + esc(v['as_of'][11:16]) + ' UTC' if v['ok'] else 'failed: ' + esc(v['error'])}</td></tr>"
+        f"<td style='padding:3px 0'>{_status(v)}</td></tr>"
         for k, v in m["sources"].items())
     links = " · ".join(f"<a href='{esc(u)}' style='color:#1a5fb4'>{esc(k)}</a>" for k, u in config.LINKS.items())
     return f"""<!doctype html><html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>{esc(m['subject'])}</title></head>
@@ -95,7 +101,46 @@ def text_report(m):
         out += ["", "WINS"] + [f"  - {x}" for x in m["wins"]]
     if m["clear"]:
         out += ["", "OK · All clear: " + ", ".join(m["clear"])]
-    out += ["", "SOURCES"] + [f"  {k}: " + (f"read {v['as_of'][11:16]} UTC" if v["ok"] else f"failed: {v['error']}")
-                              for k, v in m["sources"].items()]
+    out += ["", "SOURCES"] + [f"  {k}: " + html.unescape(_status(v)) for k, v in m["sources"].items()]
     out += ["", " · ".join(f"{k}: {u}" for k, u in config.LINKS.items())]
+    return "\n".join(out) + "\n"
+
+
+def _md(s):
+    return str(s).replace("|", "\\|").replace("\n", " ")
+
+
+def markdown_report(m, mention=None):
+    """GitHub-flavoured Markdown for the issue that GitHub emails to the owner."""
+    out = []
+    if mention:
+        out.append(f"@{mention} · Eksplane daily report · covers {_date_label(m['date'])} ({config.TIMEZONE})")
+        out.append("")
+    out += [f"### {m['headline']}", ""]
+    if m["chips"]:
+        out += ["**Since yesterday:** " + " · ".join(m["chips"]), ""]
+    out.append("## Actions")
+    if not m["actions"]:
+        out.append("Nothing needs you today.")
+    badge = {"Act": "🔴 **Act**", "Watch": "🟠 **Watch**", "OK": "🟢 **OK**"}
+    for i, a in enumerate(m["actions"], 1):
+        go = f" · [Claude: go]({a['go']})" if a.get("go") else ""
+        out += [f"**{i}. {badge[a['kind']]} — {a['title']}**",
+                f"- **Evidence:** {a['evidence']}",
+                f"- **Why:** {a['why']}",
+                f"- **Do:** {a['do']}",
+                f"- [Open]({a['link']}) · {a['effort']} · **{a['who']}**{go}", ""]
+    out += ["## Funnel · yesterday vs the 7 days before", "",
+            "| Stage | Yesterday | Change | 8 days | Source |", "|---|---|---|---|---|"]
+    out += [f"| **{_md(s)}** | {_md(y)} | {_md(c)} | `{t}` | {_md(src)} |" if t else
+            f"| **{_md(s)}** | {_md(y)} | {_md(c)} |  | {_md(src)} |" for s, y, c, t, src in m["funnel"]]
+    if m["stuck"]:
+        out += ["", "## Where people get stuck"] + [f"- {s}" for s in m["stuck"]]
+    if m["wins"]:
+        out += ["", "## Wins"] + [f"- {w}" for w in m["wins"]]
+    if m["clear"]:
+        out += ["", "> 🟢 **All clear:** " + ", ".join(m["clear"])]
+    out += ["", "<details><summary>Sources</summary>", ""]
+    out += [f"- **{k}:** {html.unescape(_status(v))}" for k, v in m["sources"].items()]
+    out += ["", " · ".join(f"[{k}]({u})" for k, u in config.LINKS.items()), "", "</details>"]
     return "\n".join(out) + "\n"

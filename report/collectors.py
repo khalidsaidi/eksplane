@@ -13,10 +13,22 @@ from . import config
 UTC = dt.timezone.utc
 
 
+class Skip(Exception):
+    """A source that isn't configured (its key isn't set): reported once in the footer, not as a failure."""
+
+
+def _need(*names):
+    missing = [n for n in names if not os.environ.get(n)]
+    if missing:
+        raise Skip(f"not configured ({', '.join(missing)} not set)")
+
+
 def _result(fn, *args):
     started = dt.datetime.now(UTC).isoformat(timespec="seconds")
     try:
         return {"ok": True, "as_of": started, "data": fn(*args), "error": None}
+    except Skip as exc:
+        return {"ok": True, "as_of": started, "data": None, "error": None, "skipped": str(exc)}
     except Exception as exc:  # one broken source must not stop the report
         return {"ok": False, "as_of": started, "data": None, "error": f"{type(exc).__name__}: {str(exc)[:200]}"}
 
@@ -53,6 +65,7 @@ def _hogql(http, sql):
 
 def posthog(http, day):
     """Usage, outcomes, stuck points and site traffic for `day` and the 7 days before it (Edmonton dates)."""
+    _need("POSTHOG_API_KEY")
     tz = config.TIMEZONE
     start = (day - dt.timedelta(days=7)).isoformat()
     end = day.isoformat()
@@ -96,6 +109,7 @@ def posthog(http, day):
 # --- Sentry --------------------------------------------------------------------------------------------------------
 
 def sentry(http, day):
+    _need("SENTRY_TOKEN", "SENTRY_ORG")
     org = os.environ["SENTRY_ORG"]
     r = http.get(f"https://sentry.io/api/0/organizations/{org}/issues/",
                  headers={"authorization": f"Bearer {os.environ['SENTRY_TOKEN']}"},
@@ -115,9 +129,17 @@ def _gcp_token():
     import google.auth
     import google.auth.transport.requests
 
-    creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+    creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform",
+                                            "https://www.googleapis.com/auth/webmasters.readonly"])
     creds.refresh(google.auth.transport.requests.Request())
     return creds.token
+
+
+def _auth(token):
+    headers = {"authorization": f"Bearer {token}"}
+    if os.environ.get("REPORT_QUOTA_PROJECT"):  # local runs with user credentials
+        headers["x-goog-user-project"] = os.environ["REPORT_QUOTA_PROJECT"]
+    return headers
 
 
 def _series(http, token, metric_filter, start, end, aligner="ALIGN_NEXT_OLDER", period="300s"):
@@ -128,7 +150,7 @@ def _series(http, token, metric_filter, start, end, aligner="ALIGN_NEXT_OLDER", 
     while True:
         if page:
             params["pageToken"] = page
-        body = http.get(url, headers={"authorization": f"Bearer {token}"}, params=params).json()
+        body = http.get(url, headers=_auth(token), params=params).json()
         out += body.get("timeSeries", [])
         page = body.get("nextPageToken")
         if not page:
@@ -166,11 +188,80 @@ def gcp(http, day):
             "billable_seconds": round(seconds), "cost_usd": round(cost, 3)}
 
 
+ASSISTANTS = re.compile(r"^(claude-user|claude-code|claude|openai-mcp|chatgpt|codex|codex-mcp-client|cursor|vscode|"
+                        r"visual-studio-code|windsurf|gemini|mcp-remote)", re.I)
+CRAWLERS = re.compile(r"bot|probe|crawler|liveness|monitor|index|scanner|spider|uptime|stackdriver|beat", re.I)
+SCRIPTS = re.compile(r"^(python|node|curl|undici|axios|bun|go-http|wget|okhttp|java|unknown$)", re.I)
+
+
+def traffic_class(client):
+    """Same classes as the server's analytics.traffic_class."""
+    if CRAWLERS.search(client or ""):
+        return "crawler"
+    if ASSISTANTS.match(client or ""):
+        return "assistant"
+    if SCRIPTS.match(client or "unknown"):
+        return "script"
+    return "other"
+
+
+def logs(http, day):
+    """Tool calls and connections per day and client from the server's mcp_usage log lines (no inputs, no IPs)."""
+    from zoneinfo import ZoneInfo
+
+    token = _gcp_token()
+    tz = ZoneInfo(config.TIMEZONE)
+    start = dt.datetime.combine(day - dt.timedelta(days=7), dt.time(), tz).astimezone(UTC)
+    end = dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), tz).astimezone(UTC)
+    body = {"resourceNames": [f"projects/{config.GCP_PROJECT}"], "pageSize": 1000, "orderBy": "timestamp asc",
+            "filter": f'jsonPayload.message="mcp_usage" AND NOT jsonPayload.client:"Stackdriver" '
+                      f'AND timestamp>="{start.isoformat().replace("+00:00", "Z")}" '
+                      f'AND timestamp<"{end.isoformat().replace("+00:00", "Z")}"'}
+    calls, connects, first = {}, {}, {}
+    while True:
+        page = http.post("https://logging.googleapis.com/v2/entries:list", json=body, headers=_auth(token)).json()
+        for e in page.get("entries", []):
+            p = e.get("jsonPayload") or {}
+            when = dt.datetime.fromisoformat(e["timestamp"].replace("Z", "+00:00")).astimezone(tz).date().isoformat()
+            client = str(p.get("client") or "unknown")[:40]
+            kind = traffic_class(client)
+            if p.get("method") == "tools/call":
+                key = (when, kind, client)
+                calls[key] = calls.get(key, 0) + 1
+                if kind == "assistant":
+                    first[client] = min(first.get(client, when), when)
+            elif p.get("method") == "initialize":
+                connects[(when, kind)] = connects.get((when, kind), 0) + 1
+        if not page.get("nextPageToken"):
+            break
+        body["pageToken"] = page["nextPageToken"]
+    return {"calls": [{"day": d, "class": k, "client": c, "calls": n} for (d, k, c), n in sorted(calls.items())],
+            "connects": [{"day": d, "class": k, "n": n} for (d, k), n in sorted(connects.items())],
+            "first_seen_in_window": first}
+
+
+def search(http, day):
+    """Google Search Console clicks and impressions for the latest 8 days that have data (about 2 days behind)."""
+    token = _gcp_token()
+    url = ("https://searchconsole.googleapis.com/webmasters/v3/sites/"
+           f"{'sc-domain%3A' + config.DOMAIN}/searchAnalytics/query")
+    start, end = day - dt.timedelta(days=9), day
+    rows = http.post(url, headers=_auth(token),
+                     json={"startDate": start.isoformat(), "endDate": end.isoformat(), "dimensions": ["date"]}
+                     ).json().get("rows", [])
+    queries = http.post(url, headers=_auth(token),
+                        json={"startDate": start.isoformat(), "endDate": end.isoformat(), "dimensions": ["query"],
+                              "rowLimit": 5}).json().get("rows", [])
+    return {"days": {r["keys"][0]: {"clicks": int(r["clicks"]), "impressions": int(r["impressions"])} for r in rows},
+            "queries": [{"query": r["keys"][0][:60], "impressions": int(r["impressions"]), "clicks": int(r["clicks"])}
+                        for r in queries]}
+
+
 def key_backup(http, day):
     token = _gcp_token()
     url = (f"https://secretmanager.googleapis.com/v1/projects/{config.GCP_PROJECT}/secrets/"
            f"{config.KEY_BACKUP_SECRET}/versions")
-    r = http.client.get(url, headers={"authorization": f"Bearer {token}"})
+    r = http.client.get(url, headers=_auth(token))
     if r.status_code == 404:
         return {"exists": False}
     r.raise_for_status()
@@ -181,7 +272,7 @@ def key_backup(http, day):
 # --- GitHub ------------------------------------------------------------------------------------------------------
 
 def _gh(http, path, **params):
-    token = os.environ.get("GH_READ_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    token = os.environ.get("GH_READ_TOKEN") or os.environ.get("GITHUB_TOKEN_PUBLIC_READ")
     headers = {"accept": "application/vnd.github+json", "x-github-api-version": "2022-11-28"}
     if token:
         headers["authorization"] = f"Bearer {token}"
@@ -192,12 +283,18 @@ def github(http, day):
     repo = f"/repos/{config.REPO}"
     info = _gh(http, repo)
     out = {"stars": info["stargazers_count"], "forks": info["forks_count"], "watchers": info["subscribers_count"]}
+    pat = bool(os.environ.get("GH_READ_TOKEN"))
+    out["authenticated"] = pat
     try:
+        if not pat:
+            raise Skip("GitHub traffic needs GH_READ_TOKEN")
         views, clones = _gh(http, f"{repo}/traffic/views"), _gh(http, f"{repo}/traffic/clones")
         out["views"] = {v["timestamp"][:10]: [v["count"], v["uniques"]] for v in views.get("views", [])}
         out["clones"] = {v["timestamp"][:10]: [v["count"], v["uniques"]] for v in clones.get("clones", [])}
         out["referrers"] = [{"source": r["referrer"], "count": r["count"], "uniques": r["uniques"]}
                             for r in _gh(http, f"{repo}/traffic/popular/referrers")][:5]
+    except Skip as exc:
+        out["traffic_skipped"] = str(exc)
     except Exception as exc:
         out["traffic_error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
     runs = _gh(http, f"{repo}/actions/runs", branch="main", per_page=5, event="push").get("workflow_runs", [])
@@ -206,11 +303,14 @@ def github(http, day):
     pulls = _gh(http, f"{repo}/pulls", state="open", per_page=50)
     out["open_prs"] = [{"number": p["number"], "title": p["title"][:90], "author": p["user"]["login"],
                         "url": p["html_url"]} for p in pulls]
-    try:
-        out["dependabot_alerts"] = len(_gh(http, f"{repo}/dependabot/alerts", state="open", per_page=100))
-        out["secret_alerts"] = len(_gh(http, f"{repo}/secret-scanning/alerts", state="open", per_page=100))
-    except Exception as exc:
-        out["security_error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
+    if pat:
+        try:
+            out["dependabot_alerts"] = len(_gh(http, f"{repo}/dependabot/alerts", state="open", per_page=100))
+            out["secret_alerts"] = len(_gh(http, f"{repo}/secret-scanning/alerts", state="open", per_page=100))
+        except Exception as exc:
+            out["security_error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
+    else:
+        out["security_skipped"] = "security alerts need GH_READ_TOKEN; GitHub emails them to you directly"
     rel = _gh(http, f"{repo}/releases/latest")
     out["latest_release"] = (rel.get("tag_name") or "").lstrip("v")
     try:
@@ -282,8 +382,8 @@ def eks(http, day):
     return {"newest": newest, "tested": tested, "tested_version": config.TESTED_EKS_VERSION}
 
 
-COLLECTORS = {"posthog": posthog, "sentry": sentry, "gcp": gcp, "key": key_backup, "github": github,
-              "registry": registry, "server": server, "expiry": expiry, "eks": eks}
+COLLECTORS = {"logs": logs, "posthog": posthog, "sentry": sentry, "gcp": gcp, "search": search, "key": key_backup,
+              "github": github, "registry": registry, "server": server, "expiry": expiry, "eks": eks}
 
 
 def collect(day, http=None, only=None):

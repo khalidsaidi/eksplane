@@ -23,6 +23,7 @@ VCPU_SECOND, GIB_SECOND, CPU, MEMORY_GIB = 0.000024, 0.0000025, 1, 0.5
 BUDGET_NOTE = "GCP budget 14 CAD/month with alerts at 50, 90, 100% and forecast"
 # The EKS version Eksplane is tested with, once the docs name one (architecture §11 question 8). None = not named.
 TESTED_EKS_VERSION = os.environ.get("EKSPLANE_TESTED_EKS_VERSION") or None
+OWNER_LOGIN = "khalidsaidi"
 RECIPIENT = os.environ.get("REPORT_TO", "khalidsaidi66@gmail.com")
 SENDER = os.environ.get("REPORT_FROM", "Eksplane <report@send.eksplane.xyz>")
 LINKS = {
