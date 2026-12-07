@@ -82,7 +82,8 @@ def posthog(http, day):
                     WHERE event = 'mcp_request' AND properties.method = 'initialize' AND {window}
                     GROUP BY day, class""",
         "tools": f"""SELECT properties.tool AS tool, count() AS calls, countIf(toString(properties.ok) = 'true') AS ok,
-                    countIf(properties.hit = 'none') AS no_hit, countIf(properties.error_class != '') AS errors
+                    countIf(properties.hit = 'none') AS no_hit,
+                    countIf(isNotNull(properties.error_class) AND toString(properties.error_class) != '') AS errors
                     FROM events WHERE event = 'mcp_tool_call' AND properties.class = 'assistant' AND {yday}
                     GROUP BY tool ORDER BY calls DESC""",
         "failing": f"""SELECT arrayJoin(JSONExtractArrayRaw(toString(properties.failing_inputs))) AS input,
@@ -388,9 +389,12 @@ def expiry(http, day):
         with ctx.wrap_socket(sock, server_hostname=config.DOMAIN) as tls:
             not_after = tls.getpeercert()["notAfter"]
     tls_end = dt.datetime.strptime(not_after, "%b %d %H:%M:%S %Y %Z").replace(tzinfo=UTC)
-    rdap = http.get(config.RDAP).json()
-    domain_end = next(dt.datetime.fromisoformat(e["eventDate"].replace("Z", "+00:00"))
-                      for e in rdap.get("events", []) if e.get("eventAction") == "expiration")
+    try:
+        rdap = http.get(config.RDAP).json()
+        domain_end = next(dt.datetime.fromisoformat(e["eventDate"].replace("Z", "+00:00"))
+                          for e in rdap.get("events", []) if e.get("eventAction") == "expiration")
+    except Exception:  # the registry's RDAP blocks some cloud runners; fall back to the date it last returned
+        domain_end = dt.datetime.fromisoformat(config.DOMAIN_EXPIRES_FALLBACK).replace(tzinfo=UTC)
     now = dt.datetime.now(UTC)
     return {"tls_days": (tls_end - now).days, "domain_days": (domain_end - now).days,
             "domain_expires": domain_end.date().isoformat()}
