@@ -266,6 +266,19 @@ class Protocol(unittest.TestCase):
         self.assertNotIn("198.51.100.7", stream.getvalue())
         self.assertEqual(hosted.client_name(""), "unknown")
 
+    def test_hosted_get_mcp_is_refused_at_once(self):
+        import time
+        from starlette.testclient import TestClient
+        from eksplane_mcp import hosted
+
+        with TestClient(hosted.app(server.build_server(False))) as client:
+            start = time.monotonic()
+            got = client.get("/mcp", headers={"accept": "text/event-stream"})
+            self.assertEqual(got.status_code, 405)
+            self.assertEqual(got.headers["allow"], "POST")
+            self.assertLess(time.monotonic() - start, 1.0)
+            self.assertEqual(client.get("/health").status_code, 200)
+
     def test_hosted_rate_limit_is_per_client(self):
         from starlette.testclient import TestClient
         from eksplane_mcp import hosted

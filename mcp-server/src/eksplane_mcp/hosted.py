@@ -88,6 +88,21 @@ class Usage:
         return await self.app(scope, replay, send)
 
 
+class NoStream:
+    """Answers GET /mcp with 405 at once. The server is stateless and JSON-only, so it never offers the optional SSE
+    stream; without this, the SDK holds a GET open until Cloud Run's timeout and bills the whole minute."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope.get("method") == "GET" and scope["path"].rstrip("/") == "/mcp":
+            response = JSONResponse({"error": "Method not allowed; use POST."}, status_code=405,
+                                    headers={"allow": "POST"})
+            return await response(scope, receive, send)
+        return await self.app(scope, receive, send)
+
+
 def app(server, limit=RATE_LIMIT, usage_stream=None):
     @server.custom_route("/health", methods=["GET"])
     async def health(request):
@@ -97,6 +112,7 @@ def app(server, limit=RATE_LIMIT, usage_stream=None):
                                              max_request_body_size=core.MAX_INPUT_BYTES + 512 * 1024)
     application.add_middleware(RateLimit, limit=limit)
     application.add_middleware(Usage, stream=usage_stream)
+    application.add_middleware(NoStream)
     return application
 
 

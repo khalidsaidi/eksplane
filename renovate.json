@@ -1,0 +1,29 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "America/Edmonton",
+  "schedule": ["before 6am on monday"],
+  "dependencyDashboard": true,
+  "prConcurrentLimit": 5,
+  "labels": ["dependencies"],
+  "packageRules": [
+    {
+      "description": "AWS providers move together",
+      "matchManagers": ["terraform"],
+      "matchDepNames": ["hashicorp/aws", "aws"],
+      "groupName": "AWS provider"
+    },
+    {
+      "description": "Kubernetes and Helm providers move together",
+      "matchManagers": ["terraform"],
+      "matchDepNames": ["hashicorp/kubernetes", "hashicorp/helm", "kubernetes", "helm"],
+      "groupName": "Kubernetes and Helm providers"
+    },
+    {
+      "description": "GitHub Actions: group minor and patch",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "GitHub Actions"
+    }
+  ]
+}
