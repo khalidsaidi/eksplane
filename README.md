@@ -244,6 +244,7 @@ Production `--execute` runs stay with the operator at a terminal, with or withou
 - [Capabilities and ownership](docs/platform-capabilities.md)
 - [Terraform components](aws/terraform/README.md)
 - [Deployment templates and tools](deployment/README.md)
+- [Detailed testing record and verification boundaries](docs/testing-record.md)
 
 ## License
 

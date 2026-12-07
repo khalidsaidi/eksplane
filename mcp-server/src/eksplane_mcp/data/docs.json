@@ -42,7 +42,7 @@
  {
   "file": "README.md",
   "heading": "References",
-  "text": "- [Configuration contracts](docs/configuration-contracts.md)\n- [Platform/application boundary](docs/application-boundary.md)\n- [Capabilities and ownership](docs/platform-capabilities.md)\n- [Terraform components](aws/terraform/README.md)\n- [Deployment templates and tools](deployment/README.md)"
+  "text": "- [Configuration contracts](docs/configuration-contracts.md)\n- [Platform/application boundary](docs/application-boundary.md)\n- [Capabilities and ownership](docs/platform-capabilities.md)\n- [Terraform components](aws/terraform/README.md)\n- [Deployment templates and tools](deployment/README.md)\n- [Detailed testing record and verification boundaries](docs/testing-record.md)"
  },
  {
   "file": "README.md",
