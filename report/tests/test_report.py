@@ -112,7 +112,7 @@ class Report(unittest.TestCase):
         self.assertFalse([a for a in model["actions"] if a["key"] in ("source-posthog", "source-logs")])
         rows = {r[0]: r for r in model["funnel"]}
         self.assertEqual(rows["Activated · tool calls"][1], "2 (Claude-User 2)")
-        self.assertEqual(rows["Got value"][1], "not measured yet")
+        self.assertEqual(rows["Got value · passed"][1], "0")
         self.assertIn("not configured", render.text_report(model))
 
     def test_markdown_issue(self):

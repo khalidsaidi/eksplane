@@ -214,10 +214,11 @@ def logs(http, day):
     start = dt.datetime.combine(day - dt.timedelta(days=7), dt.time(), tz).astimezone(UTC)
     end = dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), tz).astimezone(UTC)
     body = {"resourceNames": [f"projects/{config.GCP_PROJECT}"], "pageSize": 1000, "orderBy": "timestamp asc",
-            "filter": f'jsonPayload.message="mcp_usage" AND NOT jsonPayload.client:"Stackdriver" '
+            "filter": f'jsonPayload.message=("mcp_usage" OR "mcp_outcome") AND NOT jsonPayload.client:"Stackdriver" '
                       f'AND timestamp>="{start.isoformat().replace("+00:00", "Z")}" '
                       f'AND timestamp<"{end.isoformat().replace("+00:00", "Z")}"'}
-    calls, connects, first = {}, {}, {}
+    calls, connects, first, oks = {}, {}, {}, {}
+    tools, failing, verdicts = {}, {}, {}
     while True:
         page = http.post("https://logging.googleapis.com/v2/entries:list", json=body, headers=_auth(token)).json()
         for e in page.get("entries", []):
@@ -225,6 +226,22 @@ def logs(http, day):
             when = dt.datetime.fromisoformat(e["timestamp"].replace("Z", "+00:00")).astimezone(tz).date().isoformat()
             client = str(p.get("client") or "unknown")[:40]
             kind = traffic_class(client)
+            if p.get("message") == "mcp_outcome":
+                if p.get("ok"):
+                    oks[(when, kind, client)] = oks.get((when, kind, client), 0) + 1
+                if kind == "assistant":
+                    if when == day.isoformat():
+                        t = tools.setdefault(str(p.get("tool")), {"tool": str(p.get("tool")), "calls": 0, "ok": 0,
+                                                                   "no_hit": 0, "errors": 0})
+                        t["calls"] += 1
+                        t["ok"] += 1 if p.get("ok") else 0
+                        t["no_hit"] += 1 if p.get("hit") == "none" else 0
+                        t["errors"] += 1 if p.get("error_class") else 0
+                    for name in p.get("failing_inputs") or []:
+                        failing[name] = failing.get(name, 0) + 1
+                    if p.get("verdict"):
+                        verdicts[p["verdict"]] = verdicts.get(p["verdict"], 0) + 1
+                continue
             if p.get("method") == "tools/call":
                 key = (when, kind, client)
                 calls[key] = calls.get(key, 0) + 1
@@ -235,7 +252,11 @@ def logs(http, day):
         if not page.get("nextPageToken"):
             break
         body["pageToken"] = page["nextPageToken"]
-    return {"calls": [{"day": d, "class": k, "client": c, "calls": n} for (d, k, c), n in sorted(calls.items())],
+    return {"calls": [{"day": d, "class": k, "client": c, "calls": n, "ok": oks.get((d, k, c), 0)}
+                      for (d, k, c), n in sorted(calls.items())],
+            "tools": sorted(tools.values(), key=lambda t: -t["calls"]),
+            "failing": [{"input": k, "n": v} for k, v in sorted(failing.items(), key=lambda kv: -kv[1])[:5]],
+            "verdicts": [{"verdict": k, "n": v} for k, v in verdicts.items()],
             "connects": [{"day": d, "class": k, "n": n} for (d, k), n in sorted(connects.items())],
             "first_seen_in_window": first}
 
