@@ -1,16 +1,64 @@
-# Eksplane testing record: November 2026 campaigns
+# Eksplane testing record
 
-This records the local testing performed during development in November 2026, reconstructed from the retained results on 6 December 2026. It covers the earlier component and application checks, the connected rehearsal, the follow-up tests using upstream AWS components, the isolated cold installation, and the final four-platform comparison. The comparison was only the last part of the work.
+This records the reproducible suite verification on 7 December 2026 and the earlier November development campaigns.
 
 For the runnable Eksplane setup, prerequisites, dependencies, adapters, fixtures and commands, see the [integration lab](../tests/integration/README.md). Its executions produce new measurements for the checkout being tested; they do not reuse the private results described below.
 
+## Reproducible suite verification: 7 December 2026
+
+An independent Git clone in a temporary directory ran:
+
+```bash
+bash tests/integration/run.sh all
+```
+
+The tested checkout was `df7bbeadd66f994bd11cf58125da6bb269615420`. The run
+`eksplane-test-20261207132750-26542` completed with exit status `0`,
+`complete: true`, all **12 stages passed**, and **230 recorded assertions passed**.
+It used newly generated configuration and credentials, empty AWS inventory and
+Kubernetes application namespaces, and an initially empty application builder.
+The operator-image Docker build reused its host build cache; application runtime
+state and images were created within the new isolated lab.
+
+The run included the existing Python, Terraform, shell, chart, plugin and report
+checks and plans for **all 74 supplied environment/region configurations**.
+It applied all five cluster roots and all four environment roots for dev and
+staging, built AWS Retail Store's five services, made purchases, checked data and
+secret isolation, updated real source, promoted the exact image digest, replaced
+database pods, and read logs from CloudWatch emulation and the persistent archive.
+The delivery record contains **29 attempts: 22 successful and seven deliberately
+injected failures**, whose rejection and preservation behavior were asserted.
+
+The same uninterrupted run passed native EFS/EBS driver operations, signed
+Kubernetes authentication, webhook injection and projected-token credential
+exchange, policy conditions, native ALB reconciliation, DNS and browser traffic,
+optional cache behavior, and configuration-only environment teardown/recreation.
+Recreation retained data and left dev/staging pod identities unchanged. Shutdown
+completed successfully and detached the lab's loop device.
+
+During the dev rolling replacement, **238 requests** included **one transient dev
+503**; staging had no request failures. After target convergence, all **100**
+verification requests succeeded, followed by successful browser purchases in both
+environments. This verifies environment isolation and recovery, not zero downtime
+for an arbitrary application chart or a managed AWS ALB. The lab's
+[transport boundaries](../tests/integration/README.md#local-adapters-and-their-limits)
+apply to these results. No paid AWS resources were provisioned.
+
+Raw results, source hashes, delivery records and command logs remain private under
+`.eksplane/lab/eksplane-test-20261207132750-26542/`. A new clone produces its own run
+records and does not require this archive.
+
+## November 2026 development campaigns
+
+This records the local testing performed during development in November 2026, reconstructed from the retained results on 6 December 2026. It covers the earlier component and application checks, the connected rehearsal, the follow-up tests using upstream AWS components, the isolated cold installation, and the final four-platform comparison. The comparison was only the last part of the work.
+
 The product is **Eksplane**. Recorded version numbers and source revisions identify the implementations tested. The local evidence archive is retained under `.eksplane/`; raw records preserve the identifiers emitted by their original runs.
 
-This record ends with the `v0.1.0` publication. The current upstream branch has subsequent changes, including the rename, agent/MCP integration, reporting tools and provider/add-on upgrades. The November results must not be treated as execution evidence for those later implementations; their own checks are outside this reconstruction.
+The November reconstruction ends with the `v0.1.0` publication. The current upstream branch has subsequent changes, including the rename, agent/MCP integration, reporting tools and provider/add-on upgrades. The November results must not be treated as execution evidence for those later implementations; their own checks are outside this reconstruction.
 
 The central result was an exercised application system: the original Terraform roots and operator scripts configured infrastructure APIs and environments; real build jobs produced images; real Kubernetes ran the application; browser purchases reached databases; updates and promotion preserved data. AWS-managed infrastructure was replaced by explicitly identified local services. No paid AWS infrastructure was provisioned in these campaigns.
 
-This is a historical execution record, not a new test run, an assertion that every possible behavior passed, or a claim that the retained runtimes are currently running. Counts below belong to their named runs and must not be added together as independent coverage totals.
+The sections below are the historical execution record. They do not assert that every possible behavior passed or that the retained runtimes are currently running. Counts below belong to their named runs and must not be added together as independent coverage totals.
 
 ## 1. What was real, and what was substituted
 
