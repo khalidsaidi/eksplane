@@ -181,7 +181,8 @@ class Builder:
                                 spark([views.get(d, [0, 0])[1] for d in self.days]), "GitHub traffic, ~1 day lag"))
         prev = (self.previous.get("github") or {}).get("data") or {}
         stars = gh["stars"]
-        self.funnel.append(("Spread", f"{plural(stars, 'star')} · {plural(gh['forks'], 'fork')} · {plural(gh.get('mentions') or 0, 'mention')}",
+        self.funnel.append(("Spread", f"{plural(stars, 'star')} · {plural(gh['forks'], 'fork')} · "
+                            + (plural(gh['mentions'], 'mention') if gh.get('mentions') is not None else "mentions n/a"),
                             f"{stars - prev['stars']:+d} stars" if prev.get("stars") is not None else "", "",
                             "GitHub; mentions = code search for the domain"))
         if prev.get("stars") is not None and stars > prev["stars"]:
@@ -259,7 +260,7 @@ class Builder:
             parts = []
             for label, c in g["checks"].items():
                 if not c["total"]:
-                    parts.append(f"{label} no data")
+                    parts.append(f"{label}: no checks that day")
                     continue
                 pct = 100 * c["passed"] / c["total"]
                 parts.append(f"{label} {pct:.1f}%")
