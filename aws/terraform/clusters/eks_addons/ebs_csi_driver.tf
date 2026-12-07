@@ -3,7 +3,7 @@ resource "helm_release" "aws_ebs_csi_driver" {
   namespace  = "kube-system"
   repository = "https://kubernetes-sigs.github.io/aws-ebs-csi-driver"
   chart      = "aws-ebs-csi-driver"
-  version    = "2.67.2"
+  version    = "2.69.0"
 
   # The controller does not need IMDS to infer the region already known by EKS.
   set {
