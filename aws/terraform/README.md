@@ -42,7 +42,7 @@ New clusters authorize the platform build/deployment roles through `aws-auth` by
 
 ## Local validation
 
-`terraform init -backend=false` and `terraform validate` check a root without initializing its remote backend. The `tests/*.tftest.hcl` cases use mock providers and override remote state; they do not operate AWS resources. Run `terraform test` after initialization to test supplied and empty application definitions.
+`terraform init -backend=false` and `terraform validate` check a root without initializing its remote backend. The `tests/*.tftest.hcl` cases use mock providers and override remote state; they do not operate AWS resources. Run `terraform test` after initialization to test supplied and empty application definitions. `tests/test_addon_charts.py` renders each add-on chart at its pinned version for the example EKS version and checks that the Terraform settings reach the rendered objects.
 
 See [configuration contracts](../../docs/configuration-contracts.md) for input requirements and component ownership.
 
