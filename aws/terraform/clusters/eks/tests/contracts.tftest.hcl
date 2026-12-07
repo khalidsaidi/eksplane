@@ -16,7 +16,7 @@ override_data {
 variables {
   aws_region                  = "us-east-1"
   cluster_environment         = "non-prod"
-  eks_version                 = "1.32"
+  eks_version                 = "1.37"
   node_instance_type          = "t3.medium"
   node_group_desired_capacity = 2
   node_group_min_capacity     = 1
@@ -33,11 +33,11 @@ run "nodes_follow_cluster" {
 run "staged_node_upgrade_and_explicit_disk" {
   command = plan
   variables {
-    node_version   = "1.31"
+    node_version   = "1.36"
     node_disk_size = 60
   }
   assert {
-    condition     = aws_eks_node_group.default.version == "1.31" && aws_eks_node_group.default.disk_size == 60
+    condition     = aws_eks_node_group.default.version == "1.36" && aws_eks_node_group.default.disk_size == 60
     error_message = "Explicit staging and disk choices must reach the managed node group."
   }
 }
