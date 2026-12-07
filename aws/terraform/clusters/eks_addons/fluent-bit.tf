@@ -100,7 +100,7 @@ resource "helm_release" "fluentbit" {
   namespace  = kubernetes_namespace_v1.logging.metadata[0].name
   repository = "https://aws.github.io/eks-charts"
   chart      = "aws-for-fluent-bit"
-  version    = "0.1.34"
+  version    = "0.2.1"
   values     = [local.fluentbit_values]
   # The controller installs a Service admission webhook before its pods are ready.
   # Wait for that release before this chart creates its monitoring Service.
