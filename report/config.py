@@ -12,6 +12,7 @@ POSTHOG_PROJECT = "795804"
 REGISTRY_NAME = "xyz.eksplane/eksplane"
 REGISTRY_SEARCH = "https://registry.modelcontextprotocol.io/v0/servers?search=xyz.eksplane"
 EKS_CALENDAR = "https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.md"
+DOMAIN_EXPIRES_FALLBACK = "2027-12-03"  # from RDAP on 2026-12-07; update when the domain is renewed
 RDAP = "https://rdap.centralnic.com/xyz/domain/eksplane.xyz"
 KEY_BACKUP_SECRET = "mcp-registry-signing-key"
 UPTIME_CHECKS = {
