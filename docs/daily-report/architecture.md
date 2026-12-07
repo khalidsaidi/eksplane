@@ -1,234 +1,244 @@
 # Eksplane daily report: architecture
 
-Status: proposal, 2026-12-06. Built from [audit.md](audit.md). Nothing here is deployed.
+Status: proposal, revised 2026-12-06. Built from [audit.md](audit.md). Nothing here is deployed.
 
 **Purpose:** every morning, tell the owner what to do today to win real users for Eksplane, and whether anything is broken. A line that doesn't change what the owner does today is cut.
 
-## 1. Content spec
+**Approach: buy the standard parts and build only what's specific to Eksplane.** The first version of this plan built a whole pipeline: log sinks to BigQuery, a Cloud Run job, Cloud Scheduler, a beacon endpoint and a rotating salt. This version gives each standard job to a free off-the-shelf tool. The only custom code is a small digest script for the email and the Eksplane-specific checks.
 
-The email has these blocks; empty blocks are dropped. **Send order:** subject, headline, since-yesterday, **Actions**, funnel, where people get stuck, wins, all-clear, footer. Actions come straight after the headline because they are the reason to open the mail; the numbering below is by definition, not position.
+| Job | Tool | Why this one |
+|---|---|---|
+| Tool-call and site analytics, funnels, retention | **PostHog Cloud** (free tier) | One place for server events and site page views. Funnels and retention are built in. Dashboard subscriptions by email are on the free plan (up to 5). |
+| Errors | **Sentry** (free Developer plan) | Standard. Stack traces with no request data (§2.2). |
+| Uptime | **Cloud Monitoring uptime check** | Already in the project and free at this volume. Supports a `POST` with a body, so it makes a real `tools/call`. |
+| Spend | **GCP budget alert** | The only reliable spend signal. It catches a repeat of the `GET /mcp` cost leak. |
+| Dependency freshness | **Renovate** (GitHub app) | Opens PRs for Terraform providers, `helm_release` chart versions and Actions. Freshness becomes a PR to review instead of a report line. |
+| Security | **Dependabot alerts, secret scanning, push protection** | Built into GitHub, and currently off (audit). |
+| Search | **Google Search Console** | The only source for impressions and queries. |
+| Instant alerts | Each tool's own email alert | Outages, error spikes and budget breaches alert within minutes, never left for the morning mail. |
+| **The morning email** | **Custom digest** (§4), GitHub Actions cron, Resend | Pulls numbers from those tools' APIs and adds what no tool covers: listing status, EKS support dates, domain and TLS expiry, pins vs releases, GitHub traffic. |
 
-1. **Subject: the verdict.** `Eksplane · <n> action(s) · <headline fact> · <health word>`. The headline fact is the most important change, picked in this order: first-ever event (first ChatGPT call, first star) › a funnel stage moving ±50% with a base of at least 20 › tool calls yesterday. The health word is `all healthy`, `1 issue` or `down`. Example: `Eksplane · 2 actions · first tool call from ChatGPT · all healthy`.
-2. **Headline:** one sentence of at most 30 words giving yesterday's real use and the single most important thing to do.
-3. **Since yesterday:** at most 4 chips for things that happened in the last 24 h, such as a new listing state, a release, a new crawler family, a first-time client or an incident. Omitted when nothing happened.
-4. **Funnel table:** one row per stage (Seen, Evaluated, Installed, Activated, Got value, Came back, Spread). Columns: yesterday, 7-day average, change, 7-day spark (Unicode ▁▂▃▅▇), source. A stage that isn't measured says "not measured yet", once, linked to the phase that adds it.
-5. **Where people get stuck:** shown only with data. Top failing rules, docs searches with no good hit, plan verdicts, connections without a call, by assistant.
-6. **Actions:** each problem appears once, ranked by impact × urgency (§2.4). Each row has:
-   - title, the problem as a fact;
-   - evidence, the numbers and their source;
-   - why it matters, in one line;
-   - the step to take, one concrete action;
-   - a link to exactly where to act (a console page, PR or file line);
-   - effort (`5 min`, `1 h`, `half day`);
-   - who does it: **you**, or **Claude, reply go**.
+**Headline metric:** weekly tool calls from real assistants (Claude, ChatGPT, Codex, Cursor…) that return a result. Every other number explains a change in this one.
 
-   Health issues, freshness issues and gaps are not listed separately: each becomes one action or stays quiet.
-7. **Wins:** at most 3 lines, such as a first user, a new listing approved or a new star.
-8. **All clear:** one line naming the checked areas with no issue, for example "All clear: uptime 100%, 0 errors, TLS 87 d, domain 362 d, CI green, spend $0.03/day".
-9. **Sources and gaps footer:** every source with its freshness, what it misses, the run time and report version, and a link to the dry-run JSON.
+**Cadence:** alerts are instant; the morning email is a 2-minute read; a 30-minute weekly review in PostHog looks at funnels and trends. At zero users, most of the owner's time goes to getting users, and measurement only needs to be good enough to spot the first real one.
 
-## 2. Statistics rules
+## 1. Content spec (the email)
 
-1. **One window.** "Yesterday" is the last full day in America/Edmonton time, compared with the mean of the 7 days before it. Late sources (Search Console, about 2 days behind) show their own date in the row, never mixed into yesterday.
-2. **Small numbers.** Below 20 on either side, show raw values ("3 vs 1.4/day"), never a percentage. Show a percentage only when both sides are at least 20 and the change is at least 25%. Anything smaller counts as "flat".
-3. **Bots are separate everywhere.** Classes, checked in order:
-   - **assistant:** `Claude-User`, `claude-code*`, `openai-mcp`, `codex-mcp-client`, `cursor*`, `vscode*`, `windsurf*` and `gemini*`;
-   - **known crawler:** a maintained list (117 names today) plus a regex for bot|probe|crawler|liveness|monitor|index|scanner;
-   - **behavioral bot:** an `initialize` from the same daily id every ≤ 15 min with no tool call;
-   - **script:** `python-*`, `node`, `curl`, `undici`, `axios`, `Bun` or an empty user agent;
-   - **browser:** `Mozilla*` on GET.
+Empty blocks are dropped. **Send order:** subject, headline, since yesterday, **Actions**, funnel, where people get stuck, wins, all clear, footer.
 
-   Only assistant traffic counts as use. Script traffic is shown separately as "unattributed", because real users with SDKs land there too.
-4. **Ranking actions:** score = impact (3 when it blocks users or loses data, 2 when it costs money or users, 1 for hygiene) × urgency (3 when due today, 2 within 7 days, 1 later). Ties are broken by effort, smallest first.
-5. **Returning users.** With the daily-rotating id (§3.2) a person cannot be followed across days, so "Came back" counts **active days per week by assistant**, not people. A real returning-user count needs a 7-day salt, which is owner question 1.
+1. **Subject: the verdict.** `Eksplane · <n> action(s) · <headline fact> · <health word>`.
+   - The headline fact, by priority: a first-ever event (first ChatGPT call, first star) › a funnel stage moving ±50% from a base of at least 20 › tool calls yesterday.
+   - The health word: `all healthy`, `1 issue` or `down`.
+2. **Headline:** one sentence of at most 30 words: yesterday's real use and the most important thing to do.
+3. **Since yesterday:** at most 4 chips for what happened in 24 h: a new listing state, a release, a first-time client, an incident or an opened Renovate PR.
+4. **Actions:** each problem appears once, ranked (§3). Each action gives the fact, evidence with its source, why it matters, one step, a link to exactly where to act, effort, and who does it: **you**, or **Claude, reply go** (§6).
+5. **Funnel:** one row per stage. Columns: yesterday, the 7-day average, change, a 7-day spark and the source. A stage that isn't measured shows "not measured yet" once.
 
-## 3. Instrumentation to add
+   | Stage | Measured by |
+   |---|---|
+   | Seen | Search Console impressions; site referrers from AI assistants |
+   | Evaluated | PostHog site page views; GitHub views and clones |
+   | Installed | PostHog `copy_config_*` and `open_repo` click events; `initialize` calls by client |
+   | Activated | `mcp_tool_call` events with outcome `ok` |
+   | Got value | calls with a passing check, a docs hit or a plan verdict |
+   | Came back | active days per week by client (§2.3) |
+   | Spread | stars, forks, GitHub code-search mentions |
+6. **Where people get stuck:** shown only when there is data: failing rule ids, docs searches with no good hit, plan verdicts, error classes, and `initialize` with no tool call, each by client. All of it comes from PostHog properties, never from inputs.
+7. **Wins:** at most 3 lines.
+8. **All clear:** one line naming every area checked with no issue, for example "All clear: uptime 100%, 0 Sentry issues, TLS 87 d, domain 362 d, CI green, budget 4%".
+9. **Footer:** each source with its as-of time, what it misses, and links to the PostHog dashboard, Sentry, the uptime check and the run log.
 
-Every item lists its fields, where it lives and its privacy effect.
+## 2. Instrumentation
 
-1. **Every MCP method, not just two.** Extend the `mcp_usage` line in `hosted.py` to cover `tools/list`, `resources/list`, `prompts/list`, notifications and errors. Fields: `method`, `tool`, `client`, `proto` (protocol version header), `outcome`. Privacy: no change, since these are already metadata.
-2. **Daily anonymous id.** `cid = HMAC-SHA256(daily_salt, ip + "|" + user_agent)[:16]`.
-   - The salt is generated at the first request of each UTC day, kept only in memory and in Secret Manager version `usage-salt-YYYYMMDD`, and that version is destroyed after 48 h.
-   - Raw IPs are never written.
-   - Behind Anthropic's or OpenAI's proxy the id identifies the proxy egress, so those clients are counted by sessions, not people (gap stated in the footer).
+### 2.1 PostHog events from the MCP server
 
-   Privacy: new, so the policy needs updating (§10).
-3. **Outcome per call**, computed from the result and never from the input:
-   - `check_tfvars`: `ok`, number of errors and warnings, failing variable names (only those present in contracts.json), `rule_id` (to add to VALIDATIONS), `parse_error`;
-   - `check_chart_values`: `ok`, error count, schema paths with values stripped;
-   - `review_plan`: verdict and the four counts;
-   - `search_docs`: `hit` = `good` (score ≥ 4), `weak` or `none`, and the result count, never the query;
-   - `describe_inputs` and `list_components`: the component;
-   - any tool: `error_class`.
+In `hosted.py`, next to the existing `mcp_usage` stdout line, which stays as a fallback and for `hosting/usage.sh`:
 
-   Privacy: no content is logged; variable names are public schema.
-4. **Header-name discovery (temporary, 7 days).** Log the sorted list of request header *names*, never values, from assistant clients. This shows whether Anthropic or OpenAI send a session id that could count sessions.
-5. **Site traffic and install events.**
-   - Turn on Firebase Hosting's Cloud Logging integration to get server-side page views with no cookies and no banner.
-   - Add `POST /e` on Cloud Run accepting only `{"n": "<event>"}` from an allowlist (`copy_config_claude`, `copy_config_chatgpt`, `copy_config_codex`, `open_repo`, `open_docs`), sent with `navigator.sendBeacon`. It logs the event, the referrer's host only, and the daily id.
-   - Add `/sitemap.xml`.
-6. **Search Console.** Verify eksplane.xyz with a DNS TXT record and grant the report's service account read access.
-7. **External probe.**
-   - A Cloud Monitoring uptime check every 5 minutes from 3 regions: `POST https://eksplane.xyz/mcp` running `tools/call release_info`, expecting `"version"` in the body, with a 10 s timeout.
-   - A second check on `/health`.
-   - An alert policy that emails the owner after 2 consecutive failures. This is separate from the daily mail; outages alert immediately.
+- Use the `posthog` Python SDK with `disable_geoip=True`, sending in the background so a PostHog outage never slows or fails a tool call. The key is in Secret Manager and mounted as an environment variable.
+- Event `mcp_request` for every JSON-RPC method, and `mcp_tool_call` for `tools/call`. Properties:
+  - `method`, `tool`, `client` (the user-agent product, as today), `proto` (protocol version header);
+  - `outcome`, computed from the **result**, never the input:
+    - `check_tfvars`: ok, error and warning counts, failing variable names from the public `contracts.json` only, `rule_id`;
+    - `check_chart_values`: ok, error count, schema paths without values;
+    - `review_plan`: the verdict and its four counts;
+    - `search_docs`: `good`, `weak` or `none`, and the result count, never the query;
+    - any tool: `error_class`;
+  - `$process_person_profile: false`, with a fixed `distinct_id` of `anon`. No per-person id in v1: behind Anthropic's and OpenAI's proxies, the IP is the proxy's, so an IP-based id would be noise (audit). A real session id is investigated first (§2.4, owner question 1).
+- A unit test, extending `test_hosted_usage_counts_carry_no_inputs`, asserts that the captured PostHog payload contains no input marker and no IP.
 
-## 4. Collectors
+### 2.2 Sentry
 
-One module per source. Each returns `{ok, as_of, data, gaps}`. **A collector that fails produces a Watch action ("GitHub traffic could not be read: 403"), never a zero.**
+`sentry_sdk.init` with:
+- `send_default_pii=False`;
+- `max_request_body_size="never"`;
+- `include_local_variables=False`, because local variables can hold pasted tfvars and plans;
+- a `before_send` that drops `request.data` and `request.cookies`.
 
-| Collector | Inputs | Auth | Quota | Fails as |
-|---|---|---|---|---|
-| usage | BigQuery `usage.mcp_usage` (log sink) | runner service account, BigQuery Data Viewer | trivial | Watch |
-| requests | BigQuery `usage.requests` (Cloud Run request log sink) | same | trivial | Watch |
-| site | BigQuery `usage.hosting` (Hosting log sink) | same | trivial | Watch |
-| github | `/repos/…`, `/traffic/{views,clones,popular/*}`, `/stargazers`, runs on main, security APIs | fine-grained PAT, read-only on the repo, in Secret Manager | 5,000/h | Watch |
-| mentions | GitHub code search `eksplane.xyz` and `khalidsaidi/eksplane` | same PAT | 10/min | quiet; retried the next day |
-| registry | `registry.modelcontextprotocol.io/v0/servers?search=xyz.eksplane` | none | — | Watch |
-| search | Search Console `searchanalytics.query` | service account added to the property | 1,200/min | Watch, with its date shown |
-| listings | Gmail `from:(tm.openai.com OR anthropic.com) Eksplane newer_than:2d` | owner OAuth, `gmail.readonly`, refresh token in Secret Manager (owner question 3) | — | the last known state, labelled "as of" |
-| probe | Cloud Monitoring uptime results and alert incidents | runner service account, Monitoring Viewer | — | Watch |
-| freshness | EKS calendar (`docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.md`), `registry.terraform.io/v1/providers/hashicorp/*`, Helm `index.yaml` for the 5 charts, Terraform checkpoint API; pins parsed from `main` | none | — | Watch |
-| cost | Monitoring `billable_instance_time` × list price; billing export when enabled | Monitoring Viewer | — | estimate, labelled as such |
-| tls-domain | TLS handshake to eksplane.xyz; RDAP `rdap.centralnic.com/xyz/domain/eksplane.xyz` | none | — | Watch |
+A test raises an error inside a tool call that carries a marker input, and asserts that the marker is absent from the event.
 
-## 5. Storage
+### 2.3 Site
 
-- **Log sinks to BigQuery** (dataset `usage`, us-central1, tables partitioned by day, 400-day partition expiry):
-  - `mcp_usage`: `jsonPayload.message="mcp_usage"`;
-  - `requests`: Cloud Run request logs with these fields only: time, method, status, latency, client class, user-agent product, size;
-  - `hosting`: page views.
+- posthog-js on every page of eksplane.xyz with `cookieless_mode: 'always'`, plus the project's "cookieless server hash mode" setting, which the SDK requires. There are no cookies and no banner.
+- Named click events: `copy_config_claude`, `copy_config_chatgpt`, `copy_config_codex`, `open_repo`, `open_docs`.
+- Add `/sitemap.xml`. Verify the domain in Search Console with a DNS TXT record at GoDaddy.
 
-  Cloud Logging's 30-day default is too short for trends, and GitHub's 14 days even shorter.
-- **Daily snapshot:** `gs://eksplane-reports/snapshots/YYYY-MM-DD.json`, the normalized output of every collector. Trends and "since yesterday" are computed from snapshots, so a source outage doesn't erase history.
-- **Rendered output:** `gs://eksplane-reports/sent/YYYY-MM-DD.{html,txt,json}`.
-- **Retention:** raw tables 400 days, snapshots and renders kept indefinitely (kilobytes each).
-- **Cost:** under $0.10/month at today's volume (BigQuery storage is pennies; the first 10 GiB is free).
+Cookieless mode hashes visitors with a daily salt, so PostHog counts unique visitors per day. "Came back" on the site and in MCP use is therefore **active days per week**, not people.
 
-## 6. Runtime
+### 2.4 Header-name discovery (temporary, 7 days)
 
-- **Runner:** a Cloud Run **Job** `eksplane-report` in `eksplane-prod-fb7c7f`, from a `report/` package in this repo (Python, sharing the MCP server's classification code).
-- **Scheduler:** Cloud Scheduler at 06:30 America/Edmonton daily, calling the job with OIDC.
-- **Secrets:** Secret Manager only: GitHub PAT, Gmail refresh token, sender API key and the daily salt. No secrets in env files, the repo or logs.
-- **Idempotency:** the job takes a lock object `gs://…/locks/YYYY-MM-DD` with `ifGenerationMatch=0`. A second run that day renders but doesn't send unless `--resend` is passed.
-- **Dry run:** `--dry-run` collects and renders, writes `out/report.{html,txt,json}` and sends nothing. CI runs it against recorded fixtures.
-- **Backfill:** `--date YYYY-MM-DD` rebuilds a snapshot from BigQuery and the stored sources. GitHub traffic can be backfilled for 14 days only; older gaps are marked.
-- **Service account** `eksplane-report@` with least privilege: BigQuery Data Viewer and Job User, Monitoring Viewer, Storage Object Admin on the reports bucket, and Secret Accessor on its own secrets.
+Log the sorted request header **names**, never values, from assistant clients, to learn whether Claude or ChatGPT sends a stable session id. If one exists, a hash of it would count real returning users with no IP.
 
-## 7. Delivery
+### 2.5 Uptime and alerts
 
-- **Sender:** `Eksplane <report@eksplane.xyz>` through Resend (or any provider with DKIM on a custom domain).
-- **DNS at GoDaddy:**
-  - SPF `include:` the provider on the sending subdomain (for example `send.eksplane.xyz`);
-  - the provider's DKIM CNAMEs;
-  - DMARC: a record already exists (`p=quarantine; rua=mailto:dmarc_rua@onsecureserver.net`, GoDaddy's default). Keep `quarantine` and point `rua` to the owner.
+- A Cloud Monitoring uptime check every 5 minutes from 3 regions: `POST https://eksplane.xyz/mcp` running `tools/call release_info`, which must return `"version"` within 10 s.
+- A second uptime check on `/health`.
+- An alert policy that emails the owner after 2 consecutive failures.
+- Sentry's default alert for a new issue.
+- A GCP budget of $10/month, alerting at 50%, 90% and 100% of actual spend and at 100% of forecast.
 
-  Mail that fails DKIM today would be quarantined, so the DKIM records must exist before the first send.
-- **Gmail Primary:** a sender can't guarantee the Primary tab. To maximise the chance:
-  - personal tone, one recipient, no marketing headers or tracking pixels, and few images (none needed);
-  - a stable From;
-  - the owner adds one Gmail filter (`from:report@eksplane.xyz` → Never send to spam, Categorize as Primary). This is the only reliable method.
-- **HTML:** a 600 px single column with table-based layout and inline CSS only; system fonts; no images, with sparks as Unicode; colours checked against both light and dark mode (no pure white or black backgrounds; Gmail's forced dark mode is handled by mid-tone status colours, each with a text label: "Act", "Watch", "OK").
-- **Rendering checks:** Gmail web, the Gmail iOS and Android apps, and Apple Mail, using a screenshot test in CI.
-- **Plain-text twin:** the same content, same order, aligned columns, always sent as `multipart/alternative`.
-- **No unsubscribe link,** since the single recipient is the owner. `List-Unsubscribe` is omitted on purpose, to avoid a bulk-mail signal.
-- **Failure alerting:** if the job fails or no mail has gone out by 08:00, a Cloud Monitoring alert on the job's failure metric emails the owner through the default notification channel, independently of the report's own sender.
+## 3. Statistics rules
 
-## 8. The "reply go" loop
+1. **One window:** the last full day in America/Edmonton time, compared with the mean of the 7 days before it. Search Console (about 2 days behind) shows its own date.
+2. **Small numbers:** below 20 on either side, show raw values ("3 vs 1.4/day"), never a percentage. Show a percentage only when both sides are at least 20 and the change is at least 25%.
+3. **Bots are separate.** Classes, in order:
+   - **assistant:** `Claude-User`, `claude-code*`, `openai-mcp`, `codex-mcp-client`, `cursor*`, `vscode*`, `windsurf*`, `gemini*`;
+   - **known crawler:** a maintained list, plus the regex bot|probe|crawler|liveness|monitor|index|scanner;
+   - **script:** `python-*`, `node`, `curl`, `undici`, `axios`, `Bun`, or an empty user agent.
 
-v1 doesn't parse email.
-- Each Claude-doable action has a **"Claude: go"** link to `github.com/khalidsaidi/eksplane/issues/new?labels=claude-go&title=<action-id>&body=<evidence>`.
-- Opening the issue is the approval. GitHub authenticates the owner, and the issue records the decision.
-- A Claude Code GitHub Action (or a scheduled Claude task) picks up `claude-go` issues opened by the owner's account only, then works on a branch and opens a PR that references the issue.
+   Only assistant traffic counts as use; script traffic is shown as "unattributed". The uptime check's own calls are excluded by their user agent. The class is a PostHog property set by the server, so every insight can filter on it.
+4. **Ranking:** score = impact (3 when it blocks users or loses data, 2 when it costs money or users, 1 for hygiene) × urgency (3 when due today, 2 within 7 days, 1 later). Ties go to the smallest effort.
 
-**Claude may:** change code, docs and config in this repo; run tests; open PRs; comment on the issue.
+## 4. The digest (the only custom code)
 
-**Claude may not, without a separate approval in the issue thread:**
-- merge;
-- deploy;
-- run `deploy_*.sh --execute`;
-- change DNS, IAM, billing, secrets or the scheduler;
-- send email;
-- publish to registries or directories;
-- touch the registry signing key.
+A `report/` Python package in this repo, run by `.github/workflows/daily-report.yml`.
 
-Every action id is single-use and expires after 7 days.
+**Schedule:** `cron: '30 13 * * *'` UTC, which is 06:30 in winter and 07:30 in summer in Edmonton. GitHub may start scheduled runs late, by minutes to an hour. Plus `workflow_dispatch` for manual runs.
 
-v2 (optional): email replies through inbound mail on `reply.eksplane.xyz`, accepted only when DMARC passes for the owner's Gmail address, the message contains `go <action-id>`, and the id is unexpired. Each reply is turned into the same issue.
+**Collectors.** Each returns `{ok, as_of, data, gaps}`. **A failing collector becomes a Watch action, never a zero.**
 
-## 9. Monthly cost (estimate)
+| Collector | Source | Auth (GitHub Actions secret) |
+|---|---|---|
+| usage, site, stuck | PostHog query API (HogQL), events from §2 | PostHog personal API key, read-only query scope |
+| errors | Sentry issues API, new or regressed issues in the last 24 h | Sentry token, read-only |
+| uptime | Cloud Monitoring uptime results and open incidents | GCP Workload Identity Federation, Monitoring Viewer only |
+| budget | Budget threshold state, from a Pub/Sub budget notification written to a small object, or "not readable" until wired | the same WIF identity |
+| github | traffic, stars, CI on `main`, open PRs (Renovate's included), Dependabot and secret-scanning alerts | fine-grained PAT, read-only (traffic needs it; `GITHUB_TOKEN` can't read traffic) |
+| mentions | GitHub code search for `eksplane.xyz` and `khalidsaidi/eksplane` | the same PAT |
+| search | Search Console `searchanalytics.query` | the WIF identity added to the property |
+| listings | MCP Registry `v0/servers?search=xyz.eksplane`; the Claude and OpenAI listing pages | none. Status that's only in email (OpenAI review) stays manual until owner question 3 is answered |
+| eks | the AWS EKS version calendar vs the version Eksplane recommends | none |
+| expiry | TLS handshake; RDAP for the domain | none |
+| key | whether the registry signing key's backup exists (Secret Manager metadata, never the value) | WIF identity, metadata only |
+
+Renovate covers provider, chart and Terraform pins; the digest only counts its open PRs.
+
+**Storage:** each run commits `snapshots/YYYY-MM-DD.json` (normalized collector output, a few kB, no personal data) to an orphan branch `report-data`. This keeps GitHub traffic beyond its 14-day window and lets "since yesterday" survive a source outage. Long-range usage history stays in PostHog, within its plan's retention.
+
+**Behaviour:**
+- **Dry run:** `python -m report --dry-run` renders to `out/report.{html,txt,json}` and sends nothing. CI runs it against recorded fixtures and compares it with a golden output.
+- **Idempotency:** a send for a date that already has a snapshot is skipped unless the run passes `--resend`.
+- **Failure:** GitHub emails the owner when a scheduled run fails. GitHub also disables scheduled workflows after 60 days with no repository activity, so the snapshot commit keeps it active.
+
+**Rendering:**
+- a 600 px single column with tables and inline CSS only, system fonts and no images; sparks are Unicode characters;
+- mid-tone status colours, each with a text label ("Act", "Watch", "OK"), that survive Gmail's forced dark mode;
+- a plain-text twin sent as `multipart/alternative`, in the same order;
+- [sample.html](sample.html) and [sample.txt](sample.txt) are the target.
+
+## 5. Delivery
+
+- `Eksplane <report@eksplane.xyz>` through Resend, sending from `send.eksplane.xyz`.
+- At GoDaddy: Resend's SPF and DKIM records. DMARC already exists (`p=quarantine`), so DKIM must pass before the first send. Point DMARC's `rua` to the owner.
+- The owner adds one Gmail filter, `from:report@eksplane.xyz` → Never send to spam, Categorize as Primary. That's the only reliable way to land in Primary.
+- No tracking pixel, no `List-Unsubscribe` header and a single recipient.
+- **Before the digest exists:** a PostHog dashboard "Eksplane daily" with a daily email subscription at 06:30 gives real numbers from the day PostHog is wired, with no custom code.
+
+## 6. The "reply go" loop
+
+- Each action Claude can do has a **"Claude: go"** link that opens a GitHub issue labelled `claude-go`, titled with the action id and filled with the evidence. Opening it is the approval: GitHub authenticates the owner and keeps the record.
+- A Claude Code GitHub Action handles `claude-go` issues opened by the owner's account only. It works on a branch and opens a PR that references the issue.
+- **Claude may:** change code, docs and config in this repo, run tests, open PRs and comment.
+- **Claude may not, without a separate approval in the thread:** merge, deploy, run `--execute`, change DNS, IAM, billing, secrets or schedules, send email, publish to registries or directories, or touch the signing key.
+- Action ids are single-use and expire after 7 days.
+
+## 7. Monthly cost
 
 | Item | $/month |
 |---|---|
-| Cloud Run Job, 1 run/day × ~60 s | ~0 (free tier) |
-| Cloud Scheduler, 1 job | 0 (3 free per account) |
-| BigQuery storage and queries | < 0.10 |
-| Cloud Logging, extra ingestion (hosting and usage) | < 0.50 |
-| Uptime checks, 2 × every 5 min | 0 (within the free allotment) |
-| Secret Manager, ~5 secrets | ~0.30 |
-| GCS snapshots | < 0.01 |
-| Email (Resend free tier, 3,000 a month) | 0 |
-| **Report total** | **< $1** |
-| MCP server today, for comparison | ~$27; drops to about $0 once `GET /mcp` returns 405 immediately (action 1 in the sample) |
+| PostHog Cloud: free up to 1M events and 5 subscriptions | 0 |
+| Sentry Developer: free up to 5k errors | 0 |
+| Cloud Monitoring: 2 uptime checks and alerting | 0 |
+| GCP budget alert | 0 |
+| Renovate, Dependabot, secret scanning (public repo) | 0 |
+| GitHub Actions on a public repo | 0 |
+| Resend free tier | 0 |
+| Secret Manager (PostHog and Sentry keys on Cloud Run) | ~0.15 |
+| **Report and monitoring total** | **< $1** |
+| MCP server today, for comparison | ~$27; about $0 once `GET /mcp` returns 405 |
 
-## 10. Privacy-page changes
+## 8. Privacy-page changes
 
-In `hosting/public/privacy/index.html`, change "They set no cookies and run no analytics." to say pages set no cookies and page views and named clicks are logged server-side (item 4), and replace the request-log paragraph under "The MCP server" with text that states:
-1. Request logs (time, path, response code, IP address and user agent) are kept by Google Cloud for about 30 days. A reduced copy **without IP addresses** (time, method, status, latency, client type) is kept for up to 400 days for usage statistics.
-2. For each MCP request the server records the method, the tool name, the assistant's product name and a coarse outcome (for example "passed", "3 errors", "no good search result", a plan verdict, and the names of failing settings from Eksplane's public schema). It never records what you sent.
-3. To count visitors without cookies, the server derives a pseudonymous id from the IP address and user agent with a key that changes every day and is deleted within 48 hours. Ids from different days can't be linked.
-4. eksplane.xyz page views are logged server-side by Firebase Hosting, plus a few named click events (such as "copied the Claude config") with no cookies.
-5. Rate limiting still counts requests per IP address in memory for one minute.
+Ship these in the same PR as the code they describe, before it is deployed. In `hosting/public/privacy/index.html`:
 
-## 11. Build plan
+1. **Site:** pages set no cookies. Page views and a few named clicks are sent to PostHog (US), which counts visitors with a hash of IP and browser that is reset daily. No cookies, no cross-day tracking.
+2. **MCP server:** for each request the server sends PostHog the method, the tool name, the assistant's product name and a coarse outcome (for example "passed", "3 errors", "no good search result", a plan verdict, or failing setting names from Eksplane's public schema). It never sends what you submitted, your IP address or any identifier for you.
+3. **Errors:** crash reports go to Sentry with no request content and no IP address.
+4. **Unchanged:** Google Cloud request logs (time, path, status, IP and user agent) are kept about 30 days, and rate limiting counts requests per IP in memory for one minute.
+5. List PostHog and Sentry as processors.
 
-Smallest useful version first. Each phase has acceptance tests that must pass before the next one starts.
+## 9. Build plan
 
-**Phase 0: fix what the audit found** (small; it changes behaviour, not the report)
+Smallest useful version first. Each phase's tests pass before the next phase starts. Steps marked **owner** need the owner's account or approval.
+
+**Phase 0: fixes and free guards** (1 h)
 - `GET /mcp` returns 405 immediately.
-  - Test: `curl -m 5 -X GET https://eksplane.xyz/mcp` returns 405 in under 1 s.
-  - Test: billable instance time per day drops by at least 80% within 48 h.
-- Enable Dependabot alerts and secret scanning with push protection.
-  - Test: the security APIs return lists, not "disabled".
+  - Test: `curl -m 5 https://eksplane.xyz/mcp` returns 405 in under 1 s.
+  - Test: billable instance time drops at least 80% within 48 h.
+- **Owner:** turn on Dependabot alerts, secret scanning and push protection. Test: the security APIs return lists, not "disabled".
+- **Owner:** create the $10 budget alert. Test: it appears under Billing › Budgets with 3 thresholds.
+- Add `renovate.json`; **owner:** install the Renovate app. Test: Renovate opens its onboarding PR, then PRs for the outdated providers and charts the audit found.
 
-**Phase 1: real usage numbers** (½ day)
-- Instrumentation §3.1–3.3, the BigQuery sinks and the privacy text.
-  - Test: unit tests prove no input text or IP reaches the log line, extending the existing test.
-  - Test: a call through Claude, ChatGPT and curl each produces one line with the right class and outcome within 3 minutes.
-  - Test: the privacy page is updated before the instrumentation is deployed.
+**Phase 1: real numbers, morning email via PostHog** (½ day)
+- **Owner:** create the PostHog (US) and Sentry projects and put their keys in Secret Manager.
+- §2.1, §2.2, §2.3 and §2.4, with the privacy page in the same PR.
+- Build the "Eksplane daily" dashboard with six insights: assistant tool calls by client, calls by outcome, the funnel from page view to copy-config to `initialize` to `tool_call`, stuck points, site referrers, and active days per week. Subscribe the owner daily.
+- Tests:
+  - unit tests prove no input or IP reaches PostHog or Sentry;
+  - a call each from Claude, ChatGPT and curl appears in PostHog within 2 minutes with the right class and outcome;
+  - a forced error appears in Sentry without its input;
+  - the subscription email arrives.
 
-**Phase 2: the smallest useful email** (1 day)
-- Collectors: usage, requests, github, registry, tls-domain and cost.
-- Content: subject, headline, funnel (Seen, Activated, Got value, Spread), actions, all-clear line and footer.
-- Runner, scheduler, dry run, sender, DNS and failure alert.
-  - Test: the dry run against fixtures matches the golden HTML and text.
-  - Test: a broken collector produces a Watch action.
-  - Test: the first live mail arrives in Gmail with SPF, DKIM and DMARC passing (checked with "Show original").
-  - Test: a second run the same day doesn't send.
+**Phase 2: uptime** (1 h)
+- §2.5 uptime checks and alert policy.
+- Test: pointing a copy of the check at a wrong path alerts within 10 minutes; the real check stays green.
 
-**Phase 3: complete funnel** (1 day)
-- Hosting logs, the `/e` beacon, sitemap, Search Console, the probe and alerting, the "where people get stuck" block, and the header-name discovery.
-  - Test: each funnel stage shows a number or "not measured yet" with a reason.
-  - Test: stopping the server makes the probe alert within 10 minutes.
+**Phase 3: the formatted digest** (1 day)
+- The §4 collectors for usage, site, stuck, errors, uptime, github, eks and expiry, the renderer, the workflow, Resend and the DNS records.
+- Tests:
+  - the dry run against fixtures matches the golden HTML and text;
+  - a broken collector produces a Watch action;
+  - the first live mail passes SPF, DKIM and DMARC (Gmail "Show original");
+  - a second run the same day doesn't send.
+- The PostHog subscription then moves to weekly, for the review.
 
-**Phase 4: freshness, listings and reply-go** (1 day)
-- Freshness collectors, Gmail listings, and `claude-go` issues with a Claude GitHub Action.
-  - Test: an artificially old pin raises one action.
-  - Test: an issue from another account is ignored.
-  - Test: Claude opens a PR and never merges or deploys.
+**Phase 4: the rest** (½ day)
+- Search Console, listings, mentions, the budget and key collectors, and reply-go.
+- Tests:
+  - an issue opened by another account is ignored;
+  - Claude opens a PR and never merges or deploys.
 
-**Phase 5 (later): multi-product.** The collector interface and content spec are product-agnostic. Another product plugs in by supplying a config (domain, service, repo, listings), and the email gets one section per product plus a combined actions list.
+**Later: more products.** Each product gets its own PostHog project and a config entry in `report/`; the email gets one section per product and a combined actions list.
 
-## 12. Open questions for the owner
+## 10. Open questions for the owner
 
 Each has a recommended answer; reply with a number to change it.
 
-1. **Returning users:** daily salt only (no cross-day linking), or a 7-day salt so returning users can be counted? **Recommend: 7-day salt.** It answers "came back", the privacy cost is small, and the policy can say so.
-2. **Send time and zone:** **Recommend: 06:30 America/Edmonton.** The data is complete by then and it's before the workday.
-3. **Gmail access for listing status:** **Recommend yes,** `gmail.readonly` limited by the query in §4. Otherwise listing state is only what the public registry shows.
-4. **Sender:** **Recommend Resend** on `send.eksplane.xyz`, free tier, with DKIM in GoDaddy.
-5. **Reply-go:** **Recommend v1 GitHub-issue links,** not email parsing, for authenticated, auditable approval.
-6. **Count script traffic as use?** **Recommend no,** shown separately as "unattributed". Real users with SDKs land there, but so do most bots.
-7. **Fix `GET /mcp` and enable Dependabot and secret scanning now,** before building the report? **Recommend yes.** It saves about $27/month and closes the security gap.
-8. **Publish a recommended EKS version in the docs** (1.36 today, with standard support to 2027-08-02), and raise the provider and chart pins? **Recommend yes,** as its own tested PR; the report then tracks it.
-9. **Back up the registry signing key** to Secret Manager. **Recommend yes.** It exists on one laptop only.
+1. **Returning users:** v1 counts active days, not people. **Recommend:** wait for the header-name discovery (§2.4). If assistants send a stable session id, count returning users by its hash; otherwise accept active days.
+2. **PostHog vs Plausible for the site:** **Recommend PostHog,** for one tool, free, with site and tool-call funnels in one place. Plausible ($9/month) is simpler if PostHog feels heavy.
+3. **Listing status that is only in email** (the OpenAI review): **Recommend manual for now.** Check it when an email arrives. Reading Gmail from CI isn't worth a long-lived OAuth token for one signal.
+4. **Send time:** **Recommend 13:30 UTC** (06:30 MST, 07:30 MDT). GitHub cron has no time zones.
+5. **Sender:** **Recommend Resend** on `send.eksplane.xyz`.
+6. **Count script traffic as use?** **Recommend no;** show it separately as "unattributed".
+7. **Do Phase 0 now?** **Recommend yes.** It saves about $27/month, closes the security gap and costs an hour.
+8. **Publish a recommended EKS version** (1.36 today, with standard support to 2027-08-02) and let Renovate raise the pins? **Recommend yes,** with each bump as its own tested PR.
+9. **Back up the registry signing key** to Secret Manager? **Recommend yes.** It exists on one laptop only.
