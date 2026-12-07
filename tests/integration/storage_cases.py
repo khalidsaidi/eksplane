@@ -51,11 +51,12 @@ def shared(lab, namespace, workers):
     lab.apply(pv, pvc, pod('shared-a', namespace, workers[0], 'shared'), pod('shared-b', namespace, workers[1], 'shared'))
     ready(lab, namespace, 'shared-a')
     ready(lab, namespace, 'shared-b')
-    execute(lab, namespace, 'shared-a', 'sh', '-ec', 'dd if=/dev/urandom of=/data/payload bs=1048576 count=1; sync')
+    # Flush this file, not every filesystem on the shared host kernel.
+    execute(lab, namespace, 'shared-a', 'sh', '-ec', 'dd if=/dev/urandom of=/data/payload bs=1048576 count=1 conv=fsync')
     first = execute(lab, namespace, 'shared-a', 'sha256sum', '/data/payload').split()[0]
     second = execute(lab, namespace, 'shared-b', 'sha256sum', '/data/payload').split()[0]
     lab.check('native EFS driver shares actual bytes across workers', first == second, sha256=first)
-    execute(lab, namespace, 'shared-b', 'sh', '-ec', 'echo second-node >> /data/payload; sync')
+    execute(lab, namespace, 'shared-b', 'sh', '-ec', 'echo second-node | dd of=/data/payload oflag=append conv=notrunc,fsync')
     expected = execute(lab, namespace, 'shared-b', 'sha256sum', '/data/payload').split()[0]
     lab.check('both EFS clients can write', expected != first and
               execute(lab, namespace, 'shared-a', 'sha256sum', '/data/payload').split()[0] == expected)
@@ -74,7 +75,7 @@ def shared(lab, namespace, workers):
     outcome = {}
     def synchronous_write():
         try:
-            execute(lab, namespace, 'shared-a', 'sh', '-ec', 'echo recovered > /data/outage-marker; sync')
+            execute(lab, namespace, 'shared-a', 'sh', '-ec', 'echo recovered | dd of=/data/outage-marker conv=fsync')
             outcome['completed'] = True
         except Exception as error:
             outcome['error'] = str(error)
@@ -172,7 +173,7 @@ def block(lab, namespace, workers):
     ready(lab, namespace, 'block-probe')
     lab.wait('Redis ready', lambda: execute(lab, namespace, 'block-probe', 'redis-cli', 'ping') == 'PONG')
     execute(lab, namespace, 'block-probe', 'redis-cli', 'set', 'eksplane-marker', 'persisted')
-    execute(lab, namespace, 'block-probe', 'sh', '-ec', 'dd if=/dev/urandom of=/data/payload bs=1048576 count=1; sync')
+    execute(lab, namespace, 'block-probe', 'sh', '-ec', 'dd if=/dev/urandom of=/data/payload bs=1048576 count=1 conv=fsync')
     expected = execute(lab, namespace, 'block-probe', 'sha256sum', '/data/payload').split()[0]
     loop = lab.block_devices[volume]['loop']
     filesystem = lab.run('blkid', '-s', 'UUID', '-o', 'value', loop).strip()
