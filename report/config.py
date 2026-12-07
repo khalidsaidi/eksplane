@@ -22,8 +22,9 @@ UPTIME_CHECKS = {
 # Cloud Run list prices (us-central1, request-based billing), used for the spend estimate.
 VCPU_SECOND, GIB_SECOND, CPU, MEMORY_GIB = 0.000024, 0.0000025, 1, 0.5
 BUDGET_NOTE = "GCP budget 14 CAD/month with alerts at 50, 90, 100% and forecast"
-# The EKS version Eksplane is tested with, once the docs name one (architecture §11 question 8). None = not named.
-TESTED_EKS_VERSION = os.environ.get("EKSPLANE_TESTED_EKS_VERSION") or None
+# The EKS version the examples, docs and contract tests use (offline checks only). Keep in step with
+# aws/terraform/clusters/eks/tests/contracts.tftest.hcl and docs/getting-started.md.
+TESTED_EKS_VERSION = os.environ.get("EKSPLANE_TESTED_EKS_VERSION") or "1.37"
 OWNER_LOGIN = "khalidsaidi"
 RECIPIENT = os.environ.get("REPORT_TO", "khalidsaidi66@gmail.com")
 SENDER = os.environ.get("REPORT_FROM", "Eksplane <report@send.eksplane.xyz>")

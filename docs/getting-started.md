@@ -77,11 +77,11 @@ Configure these component-specific inputs:
 | Component | Required choices |
 | --- | --- |
 | `network` | Replace the example AMI, key-pair name, DNS hostname and hosted-zone ID. Add your instance-profile name. Replace `192.0.2.10/32` in `bastion_ssh_cidrs` with your workstation's actual public IPv4 `/32` for direct SSH. Choose two available AZs and non-overlapping network ranges. |
-| `eks` | Replace `REPLACE_WITH_SUPPORTED_EKS_VERSION` with a version currently offered in this region. Review the node instance type and min/desired/max capacity. Keep `ssh_key_name = "non-prod-eks-ssh-key"`. |
+| `eks` | The example sets `eks_version = "1.37"`; confirm it is offered in this region or choose another version in standard support. Review the node instance type and min/desired/max capacity. Keep `ssh_key_name = "non-prod-eks-ssh-key"`. |
 | `storage` | Keep `efs_creation_token` identical to the network input. |
 | `eks_addons` | Keep `configure_aws_auth_configmap = true` so the platform's build and deployment roles receive Kubernetes access. |
 
-Find available EKS versions with `aws eks describe-cluster-versions --region us-west-2` and consult the [AWS version calendar](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html). Choose a version in standard support and compatible node capacity available in your AZs.
+Eksplane's offline checks (`terraform validate` and the contract tests) run with EKS 1.37, which AWS keeps in standard support until 2027-12-01. They don't create a cluster, so confirm add-on compatibility with `terraform plan` in your account. Find available EKS versions with `aws eks describe-cluster-versions --region us-west-2` and consult the [AWS version calendar](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html). Choose a version in standard support and compatible node capacity available in your AZs.
 
 The network creates Client VPN even if you use direct SSH. `vpn_users = {}` creates no user profiles; configure users if you need VPN access. An empty `bastion_ssh_cidrs` list allows SSH through the VPN only.
 
