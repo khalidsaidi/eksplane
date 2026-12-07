@@ -5,10 +5,10 @@
   ],
   "timezone": "America/Edmonton",
   "schedule": [
-    "before 6am on monday"
+    "at any time"
   ],
   "dependencyDashboard": true,
-  "prConcurrentLimit": 5,
+  "prConcurrentLimit": 0,
   "labels": [
     "dependencies"
   ],
@@ -61,5 +61,6 @@
         "at any time"
       ]
     }
-  ]
+  ],
+  "prHourlyLimit": 0
 }
