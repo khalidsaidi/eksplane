@@ -81,7 +81,7 @@ Configure these component-specific inputs:
 | `storage` | Keep `efs_creation_token` identical to the network input. |
 | `eks_addons` | Keep `configure_aws_auth_configmap = true` so the platform's build and deployment roles receive Kubernetes access. |
 
-Eksplane's offline checks (`terraform validate` and the contract tests) run with EKS 1.37, which AWS keeps in standard support until 2027-12-01. They don't create a cluster, so confirm add-on compatibility with `terraform plan` in your account. Find available EKS versions with `aws eks describe-cluster-versions --region us-west-2` and consult the [AWS version calendar](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html). Choose a version in standard support and compatible node capacity available in your AZs.
+Eksplane's checks run with EKS 1.37, which AWS keeps in standard support until 2027-12-01: `terraform validate`, the contract tests, and a render of every add-on chart at its pinned version for that Kubernetes version. They need no AWS account. Find available EKS versions with `aws eks describe-cluster-versions --region us-west-2` and consult the [AWS version calendar](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html). Choose a version in standard support and compatible node capacity available in your AZs.
 
 The network creates Client VPN even if you use direct SSH. `vpn_users = {}` creates no user profiles; configure users if you need VPN access. An empty `bastion_ssh_cidrs` list allows SSH through the VPN only.
 

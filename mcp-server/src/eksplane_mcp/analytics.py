@@ -149,7 +149,15 @@ def init_sentry(dsn=None, transport=None):
         disabled.append(MCPIntegration())
     except Exception:
         pass
-    options = dict(dsn=dsn, disabled_integrations=disabled, send_default_pii=False, max_request_body_size="never", include_local_variables=False,
+    off = {"mode": "off"}
+    # SDK 3 collects by category and most categories default to on, so each one is switched off here.
+    collect = {"user_info": False, "cookies": off, "url_query_params": off, "http_bodies": [],
+               "http_headers": {"request": {"mode": "allowlist",
+                                            "terms": ["user-agent", "content-type", "mcp-protocol-version"]}},
+               "graphql": {"document": False, "variables": False}, "gen_ai": {"inputs": False, "outputs": False},
+               "mcp": {"inputs": False, "outputs": False}, "database_query_data": False, "queues": False,
+               "stack_frame_variables": False}
+    options = dict(dsn=dsn, disabled_integrations=disabled, data_collection=collect, max_request_body_size="never",
                    max_breadcrumbs=0, before_send=scrub_event, traces_sample_rate=0.0,
                    release=f"eksplane-mcp@{core.contracts()['version']}", environment="production")
     if transport is not None:
