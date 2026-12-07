@@ -188,18 +188,18 @@ Ship these in the same PR as the code they describe, before it is deployed. In `
 
 ## 9. Build plan
 
-Smallest useful version first. Each phase's tests pass before the next phase starts. Steps marked **owner** need the owner's account or approval.
+Smallest useful version first. Each phase's tests pass before the next phase starts. Claude drives every step, including the vendor setup in §10. Steps marked **owner click** pause for the owner (§10.1).
 
 **Phase 0: fixes and free guards** (1 h)
 - `GET /mcp` returns 405 immediately.
   - Test: `curl -m 5 https://eksplane.xyz/mcp` returns 405 in under 1 s.
   - Test: billable instance time drops at least 80% within 48 h.
-- **Owner:** turn on Dependabot alerts, secret scanning and push protection. Test: the security APIs return lists, not "disabled".
-- **Owner:** create the $10 budget alert. Test: it appears under Billing › Budgets with 3 thresholds.
-- Add `renovate.json`; **owner:** install the Renovate app. Test: Renovate opens its onboarding PR, then PRs for the outdated providers and charts the audit found.
+- Turn on Dependabot alerts, secret scanning and push protection (§10.7). Test: the security APIs return lists, not "disabled".
+- Create the $10 budget alert (§10.5). Test: it appears under Billing › Budgets with 3 thresholds.
+- Add `renovate.json` and install the Renovate app (§10.6). Test: Renovate opens its onboarding PR, then PRs for the outdated providers and charts the audit found.
 
 **Phase 1: real numbers, morning email via PostHog** (½ day)
-- **Owner:** create the PostHog (US) and Sentry projects and put their keys in Secret Manager.
+- Set up PostHog and Sentry (§10.2, §10.3).
 - §2.1, §2.2, §2.3 and §2.4, with the privacy page in the same PR.
 - Build the "Eksplane daily" dashboard with six insights: assistant tool calls by client, calls by outcome, the funnel from page view to copy-config to `initialize` to `tool_call`, stuck points, site referrers, and active days per week. Subscribe the owner daily.
 - Tests:
@@ -229,7 +229,123 @@ Smallest useful version first. Each phase's tests pass before the next phase sta
 
 **Later: more products.** Each product gets its own PostHog project and a config entry in `report/`; the email gets one section per product and a combined actions list.
 
-## 10. Open questions for the owner
+## 10. Setup runbook (Claude drives)
+
+Claude does the setup end to end: in the owner's Chrome through Claude in Chrome, and from the terminal with `gcloud` and `gh`. The owner only acts at the pauses in §10.1. Every step ends with a check, and the run stops at the first one that fails.
+
+### 10.1 Where Claude pauses for the owner
+
+These pauses are fixed. They hold even when the owner has said "do it all".
+
+| Pause | Why | What the owner does |
+|---|---|---|
+| Creating an account, accepting terms, granting OAuth to an app | It's a legal agreement made in the owner's name | Confirms in chat, or clicks the button |
+| Passwords, 2FA, email verification codes, CAPTCHAs | Claude never handles them | Types them |
+| Secret values: PostHog personal key, Sentry auth token, Resend key, GitHub PAT | Claude never types a secret into a field or reads one back | Creates the key in the vendor page Claude has opened, then pastes it straight into the target, using the command Claude gives |
+| Anything on the billing account (budget) | Billing change | Says "go" for that step |
+| Production changes: deploy, DNS at GoDaddy, IAM, uptime checks and alert policies | Production | Says "go" per phase. One go covers the listed steps of that phase only |
+
+Public identifiers are not secrets, so Claude handles them directly: the PostHog project token (`phc_…`, shipped in the site's JavaScript) and the Sentry DSN (sent by every client).
+
+**Secret paths.** The owner runs each of these and pastes the value at the prompt:
+- **Cloud Run:** `! gcloud secrets create <name> --data-file=-`;
+- **GitHub Actions:** `! gh secret set <NAME> -R khalidsaidi/eksplane`.
+
+Claude then sets access with `gcloud secrets add-iam-policy-binding` and checks that the secret exists by its metadata, never its value.
+
+### 10.2 PostHog (Phase 1)
+
+1. Sign up at us.posthog.com. **Owner click:** create the account and accept the terms.
+   - Organization: the owner's name, as an umbrella for all their products.
+   - First project: **Eksplane**, on the free plan. No card, no trial.
+2. Project settings:
+   - session replay **off**;
+   - autocapture **off** (only named events);
+   - **Web analytics → Cookieless server hash mode on**;
+   - IP data capture **off** ("Discard client IP data");
+   - timezone America/Edmonton.
+3. Copy the `phc_` project token into `hosting/public` (posthog-js init) and into the Cloud Run env as `POSTHOG_TOKEN`. It's public, so no secret is needed.
+4. Personal API key for the digest: scope `query:read` on the Eksplane project only. **Owner:** pastes it with `gh secret set POSTHOG_API_KEY`.
+5. Check: Claude sends one test event from a local run, sees it in PostHog's activity view, then deletes it.
+6. After instrumentation is deployed, build the "Eksplane daily" dashboard (§9 Phase 1) and create a daily 06:30 subscription to the owner's address.
+
+### 10.3 Sentry (Phase 1)
+
+1. Sign up at sentry.io. **Owner click:** create the account and accept the terms. Developer (free) plan; the organization is the owner's umbrella name.
+2. Create the project `eksplane-mcp` (platform: Python, ASGI).
+3. Org settings: **Require data scrubber on**, **Prevent storing of IP addresses on**.
+4. The DSN goes into the Cloud Run env as `SENTRY_DSN`; it's not a secret.
+5. Alerts: a new issue emails the owner. That's the default; Claude checks it's present.
+6. Auth token for the digest: org-level, `event:read` only. **Owner:** `gh secret set SENTRY_TOKEN`.
+7. Check: a forced test error from a local run arrives without its marker input; then resolve it.
+
+### 10.4 Uptime and alerts (Phase 2, needs go)
+
+From the terminal, in eksplane-prod-fb7c7f:
+- `gcloud monitoring uptime create` for both checks (§2.5): a `POST` with a JSON body, a content matcher on `"version"`, and user agent `eksplane-uptime`, which the usage counts exclude;
+- an email notification channel for the owner's address;
+- an alert policy that fires after 2 failures.
+
+Check: Claude temporarily points a third, disposable check at `/does-not-exist`, sees the alert email arrive, then deletes that check.
+
+### 10.5 Budget (Phase 0, needs go)
+
+In the console, at Billing → Budgets & alerts (the CLI's quota project can't reach the budgets API; see the audit):
+- a budget of $10/month on project eksplane-prod-fb7c7f;
+- thresholds at 50%, 90% and 100% of actual spend and 100% of forecast;
+- email to billing admins.
+
+Check: the budget is listed with 4 thresholds.
+
+### 10.6 Renovate (Phase 0)
+
+1. Add `renovate.json` on a branch:
+   - `config:recommended`;
+   - the `terraform` and `helmv3` managers on;
+   - weekly schedule;
+   - a group for AWS providers;
+   - `dependencyDashboard: true`.
+2. Install the Mend Renovate GitHub app on **khalidsaidi/eksplane only**. **Owner click:** the GitHub app permission grant.
+3. Check: the onboarding PR appears, then the dashboard issue lists the outdated providers and charts found in the audit.
+
+### 10.7 GitHub security (Phase 0, needs go)
+
+```
+gh api -X PATCH repos/khalidsaidi/eksplane -f 'security_and_analysis[secret_scanning][status]=enabled' -f 'security_and_analysis[secret_scanning_push_protection][status]=enabled'
+gh api -X PUT repos/khalidsaidi/eksplane/vulnerability-alerts
+```
+
+Check: both alert APIs return lists, and `gh api repos/khalidsaidi/eksplane --jq .security_and_analysis` shows secret scanning and push protection `enabled`.
+
+### 10.8 Search Console (Phase 4, needs go)
+
+1. Add the domain property `eksplane.xyz` in Search Console under the owner's Google account.
+2. Add the TXT record at GoDaddy DNS, then verify.
+3. Submit `https://eksplane.xyz/sitemap.xml`.
+4. Grant the digest's WIF service account Restricted (read) access.
+
+Check: the property shows "Ownership verified" and the sitemap shows "Success". Data starts after about 2 days.
+
+### 10.9 Resend and mail DNS (Phase 3, needs go)
+
+1. Sign up at resend.com. **Owner click:** create the account and accept the terms.
+2. Add the domain `send.eksplane.xyz`, region us-east-1.
+3. At GoDaddy, add Resend's records exactly as shown: the SPF TXT and MX on `send`, and the DKIM TXT. Point DMARC's `rua` to the owner.
+4. API key, send-only, limited to that domain. **Owner:** `gh secret set RESEND_API_KEY`.
+5. Check: Resend shows the domain as Verified. A dry-run send to the owner passes SPF, DKIM and DMARC in Gmail's "Show original". The owner adds the Primary filter (§5), or Claude adds it in Gmail on the owner's go.
+
+### 10.10 Digest identity (Phase 3, needs go)
+
+1. Create a service account `eksplane-digest@` with:
+   - Monitoring Viewer;
+   - Secret Manager Viewer, for metadata only;
+   - read access to the budget object.
+2. Add a Workload Identity Federation pool and provider for GitHub, limited to `repo:khalidsaidi/eksplane:ref:refs/heads/main`, so there are no keys to store.
+3. Fine-grained PAT, read-only (Administration, Contents, Metadata, Security events) on the one repo. **Owner:** creates it at the page Claude opens, then runs `gh secret set GH_READ_TOKEN`.
+
+Check: a `workflow_dispatch` dry run reads every source, or names exactly which one it couldn't read.
+
+## 11. Open questions for the owner
 
 Each has a recommended answer; reply with a number to change it.
 
