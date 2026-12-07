@@ -4,15 +4,15 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = ">= 3.40, < 6.0"
+      version = ">= 6.0, < 7.0"
     }
     helm = {
       source  = "hashicorp/helm"
-      version = ">= 2.0.0, < 3.0"
+      version = ">= 3.0, < 4.0"
     }
     kubernetes = {
       source  = "hashicorp/kubernetes"
-      version = ">= 2.0.0, < 3.0"
+      version = ">= 3.0, < 4.0"
     }
     kubectl = {
       source  = "gavinbunney/kubectl"
@@ -43,10 +43,10 @@ provider "kubernetes" {
 }
 
 provider "helm" {
-  kubernetes {
+  kubernetes = {
     host                   = data.terraform_remote_state.eks.outputs.eks_cluster_endpoint
     cluster_ca_certificate = base64decode(data.terraform_remote_state.eks.outputs.eks_cluster_certificate_authority)
-    exec {
+    exec = {
       api_version = "client.authentication.k8s.io/v1beta1"
       command     = "aws"
       args = [
