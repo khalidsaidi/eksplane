@@ -124,9 +124,14 @@ def posthog(http, day):
 def sentry(http, day):
     _need("SENTRY_TOKEN", "SENTRY_ORG")
     org = os.environ["SENTRY_ORG"]
-    r = http.get(f"https://sentry.io/api/0/organizations/{org}/issues/",
-                 headers={"authorization": f"Bearer {os.environ['SENTRY_TOKEN']}"},
-                 params={"query": "is:unresolved", "statsPeriod": "24h", "limit": 25})
+    headers = {"authorization": f"Bearer {os.environ['SENTRY_TOKEN']}"}
+    r = None
+    for base in (f"https://{org}.sentry.io", "https://us.sentry.io", "https://sentry.io"):  # region-aware hosts first
+        r = http.client.get(f"{base}/api/0/organizations/{org}/issues/", headers=headers,
+                            params={"query": "is:unresolved", "statsPeriod": "24h", "limit": 25})
+        if r.status_code not in (401, 403, 404):
+            break
+    r.raise_for_status()
     issues = r.json()
     since = dt.datetime.now(UTC) - dt.timedelta(hours=24)
     def parse(s):
