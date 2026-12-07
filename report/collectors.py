@@ -1,0 +1,296 @@
+"""One function per source. Each returns {"ok", "as_of", "data", "error"}; a failure is reported, never a zero."""
+
+import datetime as dt
+import json
+import os
+import re
+import socket
+import ssl
+import time
+
+from . import config
+
+UTC = dt.timezone.utc
+
+
+def _result(fn, *args):
+    started = dt.datetime.now(UTC).isoformat(timespec="seconds")
+    try:
+        return {"ok": True, "as_of": started, "data": fn(*args), "error": None}
+    except Exception as exc:  # one broken source must not stop the report
+        return {"ok": False, "as_of": started, "data": None, "error": f"{type(exc).__name__}: {str(exc)[:200]}"}
+
+
+class Http:
+    def __init__(self, client=None):
+        if client is None:
+            import httpx
+
+            client = httpx.Client(timeout=30, headers={"user-agent": "eksplane-report/1"}, follow_redirects=True)
+        self.client = client
+
+    def get(self, url, **kw):
+        r = self.client.get(url, **kw)
+        r.raise_for_status()
+        return r
+
+    def post(self, url, **kw):
+        r = self.client.post(url, **kw)
+        r.raise_for_status()
+        return r
+
+
+# --- PostHog -----------------------------------------------------------------------------------------------------
+
+def _hogql(http, sql):
+    key = os.environ["POSTHOG_API_KEY"]
+    r = http.post(f"{config.POSTHOG_HOST}/api/projects/{config.POSTHOG_PROJECT}/query/",
+                  headers={"authorization": f"Bearer {key}"},
+                  json={"query": {"kind": "HogQLQuery", "query": sql}, "name": "eksplane-report"})
+    body = r.json()
+    return [dict(zip(body["columns"], row)) for row in body["results"]]
+
+
+def posthog(http, day):
+    """Usage, outcomes, stuck points and site traffic for `day` and the 7 days before it (Edmonton dates)."""
+    tz = config.TIMEZONE
+    start = (day - dt.timedelta(days=7)).isoformat()
+    end = day.isoformat()
+    d = f"toDate(timestamp, '{tz}')"
+    window = f"{d} >= toDate('{start}') AND {d} <= toDate('{end}')"
+    yday = f"{d} = toDate('{end}')"
+    q = {
+        "calls": f"""SELECT toString({d}) AS day, properties.class AS class, properties.client AS client,
+                    count() AS calls, countIf(toString(properties.ok) = 'true') AS ok
+                    FROM events WHERE event = 'mcp_tool_call' AND {window} GROUP BY day, class, client""",
+        "connects": f"""SELECT toString({d}) AS day, properties.class AS class, count() AS n FROM events
+                    WHERE event = 'mcp_request' AND properties.method = 'initialize' AND {window}
+                    GROUP BY day, class""",
+        "tools": f"""SELECT properties.tool AS tool, count() AS calls, countIf(toString(properties.ok) = 'true') AS ok,
+                    countIf(properties.hit = 'none') AS no_hit, countIf(properties.error_class != '') AS errors
+                    FROM events WHERE event = 'mcp_tool_call' AND properties.class = 'assistant' AND {yday}
+                    GROUP BY tool ORDER BY calls DESC""",
+        "failing": f"""SELECT arrayJoin(JSONExtract(toString(properties.failing_inputs), 'Array(String)')) AS input,
+                    count() AS n FROM events WHERE event = 'mcp_tool_call' AND properties.class = 'assistant'
+                    AND {window} GROUP BY input ORDER BY n DESC LIMIT 5""",
+        "verdicts": f"""SELECT properties.verdict AS verdict, count() AS n FROM events WHERE event = 'mcp_tool_call'
+                    AND properties.tool = 'review_plan' AND properties.class = 'assistant' AND {window}
+                    GROUP BY verdict""",
+        "active_days": f"""SELECT properties.client AS client, count(DISTINCT {d}) AS days FROM events
+                    WHERE event = 'mcp_tool_call' AND properties.class = 'assistant'
+                    AND {d} > toDate('{(day - dt.timedelta(days=7)).isoformat()}') AND {d} <= toDate('{end}')
+                    GROUP BY client""",
+        "site": f"""SELECT toString({d}) AS day, countIf(event = '$pageview') AS views,
+                    count(DISTINCT if(event = '$pageview', distinct_id, NULL)) AS visitors,
+                    countIf(event LIKE 'copy_config%') AS copies, countIf(event LIKE 'open_%') AS opens
+                    FROM events WHERE {window} AND properties.$lib = 'web' GROUP BY day""",
+        "referrers": f"""SELECT properties.$referring_domain AS domain, count() AS n FROM events
+                    WHERE event = '$pageview' AND {window} AND properties.$referring_domain NOT IN ('$direct', '{config.DOMAIN}')
+                    GROUP BY domain ORDER BY n DESC LIMIT 5""",
+        "first_seen": f"""SELECT properties.client AS client, toString(min({d})) AS first FROM events
+                    WHERE event = 'mcp_tool_call' AND properties.class = 'assistant' GROUP BY client""",
+    }
+    return {name: _hogql(http, sql) for name, sql in q.items()}
+
+
+# --- Sentry --------------------------------------------------------------------------------------------------------
+
+def sentry(http, day):
+    org = os.environ["SENTRY_ORG"]
+    r = http.get(f"https://sentry.io/api/0/organizations/{org}/issues/",
+                 headers={"authorization": f"Bearer {os.environ['SENTRY_TOKEN']}"},
+                 params={"query": "is:unresolved", "statsPeriod": "24h", "limit": 25})
+    issues = r.json()
+    since = dt.datetime.now(UTC) - dt.timedelta(hours=24)
+    def parse(s):
+        return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+    return {"unresolved": len(issues),
+            "new": [{"title": i.get("title", "")[:120], "count": int(i.get("count") or 0), "link": i.get("permalink")}
+                    for i in issues if i.get("firstSeen") and parse(i["firstSeen"]) >= since]}
+
+
+# --- Google Cloud Monitoring: uptime and spend ------------------------------------------------------------------
+
+def _gcp_token():
+    import google.auth
+    import google.auth.transport.requests
+
+    creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+    creds.refresh(google.auth.transport.requests.Request())
+    return creds.token
+
+
+def _series(http, token, metric_filter, start, end, aligner="ALIGN_NEXT_OLDER", period="300s"):
+    url = f"https://monitoring.googleapis.com/v3/projects/{config.GCP_PROJECT}/timeSeries"
+    params = {"filter": metric_filter, "interval.startTime": start, "interval.endTime": end,
+              "aggregation.alignmentPeriod": period, "aggregation.perSeriesAligner": aligner}
+    out, page = [], None
+    while True:
+        if page:
+            params["pageToken"] = page
+        body = http.get(url, headers={"authorization": f"Bearer {token}"}, params=params).json()
+        out += body.get("timeSeries", [])
+        page = body.get("nextPageToken")
+        if not page:
+            return out
+
+
+def _day_bounds(day):
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo(config.TIMEZONE)
+    start = dt.datetime.combine(day, dt.time(), tz).astimezone(UTC)
+    end = start + dt.timedelta(days=1)
+    return start.isoformat().replace("+00:00", "Z"), min(end, dt.datetime.now(UTC)).isoformat().replace("+00:00", "Z")
+
+
+def gcp(http, day):
+    token = _gcp_token()
+    start, end = _day_bounds(day)
+    checks = {}
+    for check_id, label in config.UPTIME_CHECKS.items():
+        series = _series(http, token, f'metric.type="monitoring.googleapis.com/uptime_check/check_passed" AND '
+                                      f'metric.label.check_id="{check_id}"', start, end)
+        points = [p["value"].get("boolValue", False) for s in series for p in s.get("points", [])]
+        checks[label] = {"passed": sum(points), "total": len(points)}
+    latency = _series(http, token, 'metric.type="monitoring.googleapis.com/uptime_check/request_latency" AND '
+                                   f'metric.label.check_id="{next(iter(config.UPTIME_CHECKS))}"', start, end,
+                      aligner="ALIGN_MEAN")
+    lat = [p["value"].get("doubleValue", 0) for s in latency for p in s.get("points", [])]
+    billable = _series(http, token, 'metric.type="run.googleapis.com/container/billable_instance_time" AND '
+                                    'resource.label.service_name="eksplane-mcp"', start, end,
+                       aligner="ALIGN_DELTA", period="86400s")
+    seconds = sum(p["value"].get("doubleValue", 0) for s in billable for p in s.get("points", []))
+    cost = seconds * (config.CPU * config.VCPU_SECOND + config.MEMORY_GIB * config.GIB_SECOND)
+    return {"checks": checks, "latency_ms": round(sorted(lat)[len(lat) // 2]) if lat else None,
+            "billable_seconds": round(seconds), "cost_usd": round(cost, 3)}
+
+
+def key_backup(http, day):
+    token = _gcp_token()
+    url = (f"https://secretmanager.googleapis.com/v1/projects/{config.GCP_PROJECT}/secrets/"
+           f"{config.KEY_BACKUP_SECRET}/versions")
+    r = http.client.get(url, headers={"authorization": f"Bearer {token}"})
+    if r.status_code == 404:
+        return {"exists": False}
+    r.raise_for_status()
+    versions = [v for v in r.json().get("versions", []) if v.get("state") == "ENABLED"]
+    return {"exists": bool(versions)}
+
+
+# --- GitHub ------------------------------------------------------------------------------------------------------
+
+def _gh(http, path, **params):
+    token = os.environ.get("GH_READ_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    headers = {"accept": "application/vnd.github+json", "x-github-api-version": "2022-11-28"}
+    if token:
+        headers["authorization"] = f"Bearer {token}"
+    return http.get(f"https://api.github.com{path}", headers=headers, params=params).json()
+
+
+def github(http, day):
+    repo = f"/repos/{config.REPO}"
+    info = _gh(http, repo)
+    out = {"stars": info["stargazers_count"], "forks": info["forks_count"], "watchers": info["subscribers_count"]}
+    try:
+        views, clones = _gh(http, f"{repo}/traffic/views"), _gh(http, f"{repo}/traffic/clones")
+        out["views"] = {v["timestamp"][:10]: [v["count"], v["uniques"]] for v in views.get("views", [])}
+        out["clones"] = {v["timestamp"][:10]: [v["count"], v["uniques"]] for v in clones.get("clones", [])}
+        out["referrers"] = [{"source": r["referrer"], "count": r["count"], "uniques": r["uniques"]}
+                            for r in _gh(http, f"{repo}/traffic/popular/referrers")][:5]
+    except Exception as exc:
+        out["traffic_error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
+    runs = _gh(http, f"{repo}/actions/runs", branch="main", per_page=5, event="push").get("workflow_runs", [])
+    done = [r for r in runs if r["status"] == "completed"]
+    out["ci"] = {"conclusion": done[0]["conclusion"], "url": done[0]["html_url"]} if done else None
+    pulls = _gh(http, f"{repo}/pulls", state="open", per_page=50)
+    out["open_prs"] = [{"number": p["number"], "title": p["title"][:90], "author": p["user"]["login"],
+                        "url": p["html_url"]} for p in pulls]
+    try:
+        out["dependabot_alerts"] = len(_gh(http, f"{repo}/dependabot/alerts", state="open", per_page=100))
+        out["secret_alerts"] = len(_gh(http, f"{repo}/secret-scanning/alerts", state="open", per_page=100))
+    except Exception as exc:
+        out["security_error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
+    rel = _gh(http, f"{repo}/releases/latest")
+    out["latest_release"] = (rel.get("tag_name") or "").lstrip("v")
+    try:
+        search = _gh(http, "/search/code", q=f'"{config.DOMAIN}" -repo:{config.REPO}')
+        out["mentions"] = search.get("total_count", 0)
+    except Exception:
+        out["mentions"] = None
+    return out
+
+
+# --- Public endpoints ---------------------------------------------------------------------------------------------
+
+def registry(http, day):
+    servers = http.get(config.REGISTRY_SEARCH).json().get("servers", [])
+    mine = [s for s in servers if (s.get("server") or s).get("name") == config.REGISTRY_NAME]
+    latest = [s for s in mine if ((s.get("_meta") or {}).get("io.modelcontextprotocol.registry/official") or {}).get("isLatest")]
+    pick = (latest or mine or [None])[0]
+    if not pick:
+        return {"listed": False}
+    server = pick.get("server") or pick
+    meta = (pick.get("_meta") or {}).get("io.modelcontextprotocol.registry/official") or {}
+    return {"listed": True, "version": server.get("version"), "status": meta.get("status", "active")}
+
+
+def server(http, day):
+    health = http.get(f"{config.SITE}/health").json()
+    started = time.monotonic()
+    r = http.client.get(f"{config.SITE}/mcp")
+    return {"version": health.get("version"), "get_mcp_status": r.status_code,
+            "get_mcp_seconds": round(time.monotonic() - started, 2)}
+
+
+def expiry(http, day):
+    ctx = ssl.create_default_context()
+    with socket.create_connection((config.DOMAIN, 443), timeout=10) as sock:
+        with ctx.wrap_socket(sock, server_hostname=config.DOMAIN) as tls:
+            not_after = tls.getpeercert()["notAfter"]
+    tls_end = dt.datetime.strptime(not_after, "%b %d %H:%M:%S %Y %Z").replace(tzinfo=UTC)
+    rdap = http.get(config.RDAP).json()
+    domain_end = next(dt.datetime.fromisoformat(e["eventDate"].replace("Z", "+00:00"))
+                      for e in rdap.get("events", []) if e.get("eventAction") == "expiration")
+    now = dt.datetime.now(UTC)
+    return {"tls_days": (tls_end - now).days, "domain_days": (domain_end - now).days,
+            "domain_expires": domain_end.date().isoformat()}
+
+
+def eks(http, day):
+    text = http.get(config.EKS_CALENDAR).text
+    rows = []
+    for line in text.splitlines():
+        cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
+        if len(cells) >= 4 and re.fullmatch(r"1\.\d+", cells[0]):
+            try:
+                eks_release = dt.datetime.strptime(cells[2], "%B %d, %Y").date()
+                standard_end = dt.datetime.strptime(cells[3], "%B %d, %Y").date()
+            except ValueError:
+                continue
+            rows.append({"version": cells[0], "released": eks_release.isoformat(), "standard_end": standard_end.isoformat()})
+    if not rows:
+        raise ValueError("no version rows found in the EKS calendar")
+    seen, unique = set(), []
+    for r in rows:
+        if r["version"] not in seen:
+            seen.add(r["version"])
+            unique.append(r)
+    available = [r for r in unique if r["released"] <= day.isoformat()]
+    newest = max(available, key=lambda r: tuple(map(int, r["version"].split("."))))
+    tested = next((r for r in unique if r["version"] == config.TESTED_EKS_VERSION), None)
+    return {"newest": newest, "tested": tested, "tested_version": config.TESTED_EKS_VERSION}
+
+
+COLLECTORS = {"posthog": posthog, "sentry": sentry, "gcp": gcp, "key": key_backup, "github": github,
+              "registry": registry, "server": server, "expiry": expiry, "eks": eks}
+
+
+def collect(day, http=None, only=None):
+    http = http or Http()
+    return {name: _result(fn, http, day) for name, fn in COLLECTORS.items() if not only or name in only}
+
+
+def load_fixture(path):
+    with open(path) as f:
+        return json.load(f)

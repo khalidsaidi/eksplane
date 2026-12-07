@@ -26,6 +26,8 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: MCP server tests
         run: python -m unittest discover -s mcp-server/tests -v
+      - name: Report tests
+        run: python -m unittest discover -s report/tests -t . -v
       - name: Terraform validate
         run: bash aws/terraform/validate_terraform.sh --no-tfvars-check
       - name: Terraform contract tests

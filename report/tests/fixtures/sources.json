@@ -1,0 +1,35 @@
+{
+ "posthog": {"ok": true, "as_of": "2026-12-08T13:31:02+00:00", "error": null, "data": {
+  "calls": [
+   {"day": "2026-12-06", "class": "assistant", "client": "Claude-User", "calls": 2, "ok": 2},
+   {"day": "2026-12-07", "class": "assistant", "client": "Claude-User", "calls": 3, "ok": 2},
+   {"day": "2026-12-07", "class": "assistant", "client": "openai-mcp", "calls": 1, "ok": 1},
+   {"day": "2026-12-07", "class": "crawler", "client": "GoogleStackdriverMonitoring-UptimeChecks", "calls": 864, "ok": 864},
+   {"day": "2026-12-07", "class": "script", "client": "python-httpx", "calls": 4, "ok": 4}],
+  "connects": [{"day": "2026-12-07", "class": "assistant", "n": 5}, {"day": "2026-12-06", "class": "assistant", "n": 2}],
+  "tools": [{"tool": "check_tfvars", "calls": 2, "ok": 1, "no_hit": 0, "errors": 0},
+            {"tool": "search_docs", "calls": 1, "ok": 1, "no_hit": 1, "errors": 0},
+            {"tool": "release_info", "calls": 1, "ok": 1, "no_hit": 0, "errors": 0}],
+  "failing": [{"input": "availability_zones", "n": 2}, {"input": "route53_zone_id", "n": 1}],
+  "verdicts": [],
+  "active_days": [{"client": "Claude-User", "days": 2}, {"client": "openai-mcp", "days": 1}],
+  "site": [{"day": "2026-12-07", "views": 14, "visitors": 9, "copies": 2, "opens": 3}],
+  "referrers": [{"domain": "chatgpt.com", "n": 3}, {"domain": "www.google.com", "n": 2}],
+  "first_seen": [{"client": "Claude-User", "first": "2026-12-06"}, {"client": "openai-mcp", "first": "2026-12-07"}]}},
+ "sentry": {"ok": true, "as_of": "2026-12-08T13:31:03+00:00", "error": null, "data": {"unresolved": 0, "new": []}},
+ "gcp": {"ok": true, "as_of": "2026-12-08T13:31:04+00:00", "error": null, "data": {
+  "checks": {"MCP tool call": {"passed": 864, "total": 864}, "/health": {"passed": 864, "total": 864}},
+  "latency_ms": 140, "billable_seconds": 1820, "cost_usd": 0.046}},
+ "key": {"ok": true, "as_of": "2026-12-08T13:31:04+00:00", "error": null, "data": {"exists": false}},
+ "github": {"ok": true, "as_of": "2026-12-08T13:31:05+00:00", "error": null, "data": {
+  "stars": 1, "forks": 0, "watchers": 0,
+  "views": {"2026-12-05": [42, 26], "2026-12-06": [12, 5], "2026-12-07": [20, 7]},
+  "clones": {"2026-12-07": [30, 20]}, "referrers": [],
+  "ci": {"conclusion": "success", "url": "https://github.com/khalidsaidi/eksplane/actions/runs/1"},
+  "open_prs": [{"number": 31, "title": "Update terraform aws to v6", "author": "renovate[bot]", "url": "https://github.com/khalidsaidi/eksplane/pull/31"}],
+  "dependabot_alerts": 0, "secret_alerts": 0, "latest_release": "0.3.0", "mentions": 1}},
+ "registry": {"ok": true, "as_of": "2026-12-08T13:31:06+00:00", "error": null, "data": {"listed": true, "version": "0.3.0", "status": "active"}},
+ "server": {"ok": true, "as_of": "2026-12-08T13:31:06+00:00", "error": null, "data": {"version": "0.3.0", "get_mcp_status": 405, "get_mcp_seconds": 0.08}},
+ "expiry": {"ok": true, "as_of": "2026-12-08T13:31:07+00:00", "error": null, "data": {"tls_days": 85, "domain_days": 360, "domain_expires": "2027-12-03"}},
+ "eks": {"ok": false, "as_of": "2026-12-08T13:31:07+00:00", "error": "HTTPStatusError: 503 Service Unavailable", "data": null}
+}
