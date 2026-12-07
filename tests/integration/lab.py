@@ -302,14 +302,15 @@ def main():
     finally:
         if hasattr(lab, 'delivery'):
             lab.delivery.stop.set()
-        # Keep NFS and the API adapters alive until their Kubernetes clients
-        # have stopped. Killing the server first can strand hard NFS mounts.
+        # End only the owned nodes while NFS and API adapters are still alive.
+        # Avoid systemd poweroff: its host-wide sync can wait on unrelated mounts
+        # because nested containers still share the host kernel.
         if Path('/var/run/docker.sock').exists():
             nodes = subprocess.run(['docker', 'ps', '-q', '--filter',
                                     'label=io.x-k8s.kind.cluster=eksplane-lab'],
                                    capture_output=True, text=True, timeout=30)
             if nodes.returncode == 0 and nodes.stdout.strip():
-                subprocess.run(['docker', 'stop', '--time=30', *nodes.stdout.split()],
+                subprocess.run(['docker', 'kill', '--signal=KILL', *nodes.stdout.split()],
                                check=True, timeout=180)
         if hasattr(lab, 'gateway'):
             lab.gateway.shutdown()
