@@ -1,0 +1,22 @@
+app:
+  persistence:
+    provider: postgres
+    secret:
+      create: false
+  messaging:
+    provider: rabbitmq
+    rabbitmq:
+      secret:
+        create: false
+postgresql:
+  create: true
+  persistentVolume:
+    enabled: true
+    size: 1Gi
+    storageClass: efs-sc
+rabbitmq:
+  create: true
+  persistentVolume:
+    enabled: true
+    size: 1Gi
+    storageClass: efs-sc

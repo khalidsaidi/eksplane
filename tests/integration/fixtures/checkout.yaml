@@ -1,0 +1,7 @@
+app:
+  persistence:
+    provider: redis
+  endpoints:
+    orders: http://orders
+redis:
+  create: true

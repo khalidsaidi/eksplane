@@ -2,7 +2,9 @@
 
 This records the local testing performed during development in November 2026, reconstructed from the retained results on 6 December 2026. It covers the earlier component and application checks, the connected rehearsal, the follow-up tests using upstream AWS components, the isolated cold installation, and the final four-platform comparison. The comparison was only the last part of the work.
 
-The tested product and retained artifacts used the name **Prodplane**, before the rename to **Eksplane**. Historical names, version numbers and evidence paths are retained here to identify what actually ran.
+For the runnable Eksplane setup, prerequisites, dependencies, adapters, fixtures and commands, see the [integration lab](../tests/integration/README.md). Its executions produce new measurements for the checkout being tested; they do not reuse the private results described below.
+
+The product is **Eksplane**. Recorded version numbers and source revisions identify the implementations tested. The local evidence archive is retained under `.eksplane/`; raw records preserve the identifiers emitted by their original runs.
 
 This record ends with the `v0.1.0` publication. The current upstream branch has subsequent changes, including the rename, agent/MCP integration, reporting tools and provider/add-on upgrades. The November results must not be treated as execution evidence for those later implementations; their own checks are outside this reconstruction.
 
@@ -13,7 +15,7 @@ This is a historical execution record, not a new test run, an assertion that eve
 ## 1. What was real, and what was substituted
 
 ```text
-Prodplane configuration + original Terraform roots/operator scripts
+Eksplane configuration + original Terraform roots/operator scripts
     |
     +--> AWS API emulator: resources, state, projects, events, logs
     |
@@ -53,7 +55,7 @@ Different runs progressively exercised more of the infrastructure integration. I
 | Image publication | OCI upload, manifest/config digests, container-runtime pulls and running-image checks | A local registry replaced ECR's image data plane; registry names were translated. |
 | Events | Configured EventBridge patterns and input transformations, event logging and delivery requests | SQS copies of transformed requests fed a local executor because native emulator event-to-build execution was incomplete. |
 | Traffic | Real HTTP requests, health probes and purchases; later, the stock AWS Load Balancer Controller reconciled ELB API objects | HAProxy implemented local traffic using those objects. No managed ALB or real AWS security-group data plane. |
-| DNS | Prodplane's helper generated alias commands; API readback drove a real authoritative CoreDNS zone | Local zone resolution and endpoint mapping replaced public Route 53 propagation. |
+| DNS | Eksplane's helper generated alias commands; API readback drove a real authoritative CoreDNS zone | Local zone resolution and endpoint mapping replaced public Route 53 propagation. |
 | Shared storage | Real NFS reads/writes, remounts and rescheduling; later the actual EFS CSI driver and mount helper | Local NFS replaced managed EFS. TLS and managed access-point data-plane enforcement were not established. |
 | Block storage | Real format/mount/unmount and cross-node movement through the actual EBS CSI driver in the follow-up | Local loop-backed devices replaced EC2 hypervisor volume attachment. |
 | Identity | Real signed Kubernetes tokens, authentication webhook, RBAC, projected tokens and JWT signature verification | Local STS/issuer transports; a separate corrected LocalEmu backend completed web-identity exchange. |
@@ -79,7 +81,7 @@ The test approach used upstream implementations where practical, instead of trea
 | Kind, Docker, Helm, CoreDNS, HAProxy and local OCI/NFS services | Real local execution and the explicit infrastructure transports. Early runtime records identify Kubernetes `1.32.2`. |
 | `aws/eks-anywhere` | Cloned and retained for investigation; **not installed or used as the tested cluster**. |
 
-These source checkouts were retained under the user's home directory. Exact driver/authentication source commits are recorded in `.prodplane/rehearsal/upstream-tests/retained-repositories.json`; comparison source versions are recorded in `.prodplane/comparison/2026-11-15/experiment.json`. The table describes the recorded runs, not current upstream versions.
+These source checkouts were retained under the user's home directory. Exact driver/authentication source commits are recorded in `.eksplane/rehearsal/upstream-tests/retained-repositories.json`; comparison source versions are recorded in `.eksplane/comparison/2026-11-15/experiment.json`. The table describes the recorded runs, not current upstream versions.
 
 ## 3. Configuration and contract checks
 
@@ -105,7 +107,7 @@ These exercised environment selection, component/state boundaries, empty and pop
 - Matching bastion/storage EFS creation tokens, node-key names and controller IAM policies.
 - Single ownership of network rules, selected-state Kubernetes access and retention of existing access mappings.
 
-These were static, mocked or local contract checks. They were not counted as real AWS installations. Sources: `.prodplane/review/generic-acceptance.json`, `current-terraform-checks.json`, `backend-pairs.json`, and the focused result files beneath that review directory.
+These were static, mocked or local contract checks. They were not counted as real AWS installations. Sources: `.eksplane/review/generic-acceptance.json`, `current-terraform-checks.json`, `backend-pairs.json`, and the focused result files beneath that review directory.
 
 ## 4. Early runtime and emulator checks
 
@@ -121,7 +123,7 @@ Teardown preflight was checked by making a later component invalid and confirmin
 
 The first integrated fixture mocked AWS API calls and registry publication. The subsequent core-flow fixture used AWS Emulator with real Kind, but seeded its platform dependencies. Neither was presented as an installation of the entire platform from empty state.
 
-Evidence: `.prodplane/review/integrated-flow/result.json`, `.prodplane/review/aws-emulator/core-flow/result.json`, and `.prodplane/review/generic-acceptance.json`.
+Evidence: `.eksplane/review/integrated-flow/result.json`, `.eksplane/review/aws-emulator/core-flow/result.json`, and `.eksplane/review/generic-acceptance.json`.
 
 ### Initial AWS Emulator limits and independent checks
 
@@ -131,7 +133,7 @@ Those independent checks verified project/environment separation, configuration 
 
 The manual build selector submitted only the selected environment's project. The placeholder-source build failed, so this was evidence of selection/submission, not successful build execution. Native EventBridge-to-CodeBuild execution and ARN-based CodeBuild deletion were also incomplete at this stage; later tests addressed them through documented local execution/transport paths.
 
-Evidence: `.prodplane/review/aws-emulator/result.json` and its referenced artifact/readback files.
+Evidence: `.eksplane/review/aws-emulator/result.json` and its referenced artifact/readback files.
 
 ## 5. The real application
 
@@ -149,7 +151,7 @@ This work also found and corrected a logging compatibility problem: the earlier 
 
 The first retail report still had an ALB reconciliation blocker and no working event-triggered build execution. Those limitations describe that run; they are not the final outcome of the later follow-ups.
 
-Evidence: `.prodplane/review/retail/result.json`, `.prodplane/review/codebuild-local/result.json`.
+Evidence: `.eksplane/review/retail/result.json`, `.eksplane/review/codebuild-local/result.json`.
 
 ## 6. Connected two-environment rehearsal
 
@@ -178,7 +180,7 @@ At the first completed rehearsal snapshot:
 - PostgreSQL contained two dev orders and a separate staging order, each with subtotal 190. RabbitMQ contained the corresponding messages, with no consumer-processing claim.
 - A unique HTTP marker reached emulated CloudWatch and the archive; the three collectors recorded zero restarts.
 
-DNS used the actual Prodplane helper's generated alias changes. Readback populated a local authoritative zone, and the browser used that resolver. Checks included A answers, authoritative responses and NXDOMAIN. Host/path routing rejected wrong hosts and invalid prefix boundaries.
+DNS used the actual Eksplane helper's generated alias changes. Readback populated a local authoritative zone, and the browser used that resolver. Checks included A answers, authoritative responses and NXDOMAIN. Host/path routing rejected wrong hosts and invalid prefix boundaries.
 
 An initial proxy rollout produced two timeouts. After correcting local ready-target selection and redispatch, another source rollout served **1,060 requests without errors**. This was a correction to the local proxy, not a platform implementation repair or a managed-ALB performance claim.
 
@@ -198,7 +200,7 @@ The initial block-storage fixture was node-bound. With its node cordoned, replac
 
 Pausing NFS blocked a synchronous database write for eight seconds. It completed after NFS resumed, with both environments' orders preserved.
 
-Evidence: `.prodplane/rehearsal/REPORT.md`, `installation-results.json`, `result.json`, `baseline-delivery-results.json`, `failure-results.json`, `event-isolation-results.json`, `dns-and-routing-results.json`, `storage-rescheduling-results.json`, `storage-interruption-results.json`, `claim-isolation-results.json`, and `observability-results.json`.
+Evidence: `.eksplane/rehearsal/REPORT.md`, `installation-results.json`, `result.json`, `baseline-delivery-results.json`, `failure-results.json`, `event-isolation-results.json`, `dns-and-routing-results.json`, `storage-rescheduling-results.json`, `storage-interruption-results.json`, `claim-isolation-results.json`, and `observability-results.json`.
 
 ## 7. Follow-ups using actual AWS components
 
@@ -214,13 +216,13 @@ The substitute was the block device's exposure/attachment underneath the actual 
 
 The actual EFS driver and mount helper mounted a static EFS handle on two workers. Both wrote/read the same data; producer, consumer and server hashes agreed. A native unmount/remount preserved it.
 
-Separately, the controller dynamically provisioned an access point using Prodplane's `efs-ap` mode, filesystem ID and directory permission `700`. The claim bound, and API readback confirmed POSIX ownership and the cluster tag.
+Separately, the controller dynamically provisioned an access point using Eksplane's `efs-ap` mode, filesystem ID and directory permission `700`. The claim bound, and API readback confirmed POSIX ownership and the cluster tag.
 
 The static-mount data plane used local NFS with transport encryption disabled in that fixture. Dynamic access-point provisioning did not establish managed access-point mount enforcement or EFS TLS behavior.
 
 ### Signed-token Kubernetes authentication
 
-The real IAM Authenticator webhook connected AWS CLI signed tokens to the actual Kubernetes API and the actual `aws-auth` ConfigMap. An operator mapping allowed dev pod reads and denied staging reads. Unmapped roles and wrong-cluster signatures were rejected. Removing/restoring the mapping changed authorization live, and the original Prodplane operator preserved the retained mapping.
+The real IAM Authenticator webhook connected AWS CLI signed tokens to the actual Kubernetes API and the actual `aws-auth` ConfigMap. An operator mapping allowed dev pod reads and denied staging reads. Unmapped roles and wrong-cluster signatures were rejected. Removing/restoring the mapping changed authorization live, and the original Eksplane operator preserved the retained mapping.
 
 The local STS transport retained signature verification and adapted the emulator's XML response to the JSON response expected by the authenticator. This exercised the authentication integration, not managed EKS itself.
 
@@ -231,7 +233,7 @@ The real Pod Identity Webhook injected role and regional STS settings plus a pro
 The main emulator initially could not retrieve external issuer keys and returned `InvalidIdentityToken`. A separate **LocalEmu** backend then exercised the complete path:
 
 ```text
-Prodplane Fluent Bit service-account identity
+Eksplane Fluent Bit service-account identity
   --> actual Pod Identity Webhook
   --> actual Kubernetes projected token
   --> AWS SDK web-identity provider
@@ -262,7 +264,7 @@ The final native-controller checks showed:
 
 This superseded the initial reconciliation blocker and the generic proxy's earlier all-unhealthy 503 behavior. Actual AWS ALB traffic, VPC-CNI/security-group enforcement, HTTPS listeners and connection draining remained unverified by these local checks.
 
-Evidence: `.prodplane/rehearsal/upstream-tests/REPORT.md`, `result.json`, `native-ebs-results.json`, `native-efs-results.json`, `native-efs-provisioning.json`, `auth/kubernetes-token-results.json`, `auth/webhook-results.json`, `irsa-wiring-results.json`, `native-alb-final.json`; and `.prodplane/rehearsal/irsa-exchange/REPORT.md`, `result.json`, `exchange-cases.json`, `localemu-fixes.patch`.
+Evidence: `.eksplane/rehearsal/upstream-tests/REPORT.md`, `result.json`, `native-ebs-results.json`, `native-efs-results.json`, `native-efs-provisioning.json`, `auth/kubernetes-token-results.json`, `auth/webhook-results.json`, `irsa-wiring-results.json`, `native-alb-final.json`; and `.eksplane/rehearsal/irsa-exchange/REPORT.md`, `result.json`, `exchange-cases.json`, `localemu-fixes.patch`.
 
 ## 8. Optional cache and environment lifecycle
 
@@ -274,11 +276,11 @@ A separate configuration-only environment exercised all four environment compone
 
 CodeBuild deletion required a separate follow-up: the emulator accepted a name but silently retained a project when Terraform sent its ARN. A local account/region-scoped ARN-to-name correction allowed the original operator to remove the project, confirmed by both API and state readback. This was an emulator transport correction, not a change to the product's deletion contract.
 
-Evidence: `.prodplane/rehearsal/cache-check/result.json`, `publication.json`, `data-plane.json`, `failover.json`, `retention.json`; `.prodplane/rehearsal/lifecycle-check/result.json`, `project-removal-before.json`, `project-removed.json`.
+Evidence: `.eksplane/rehearsal/cache-check/result.json`, `publication.json`, `data-plane.json`, `failover.json`, `retention.json`; `.eksplane/rehearsal/lifecycle-check/result.json`, `project-removal-before.json`, `project-removed.json`.
 
 ## 9. Full source builds and promotion
 
-The broader rehearsal went beyond updating one catalog container. All five application services were built from source through the unchanged AWS application Dockerfiles and Prodplane recipes: the catalog build was already recorded, followed by carts, checkout, orders and UI. Configuration defined the build projects and event routes.
+The broader rehearsal went beyond updating one catalog container. All five application services were built from source through the unchanged AWS application Dockerfiles and Eksplane recipes: the catalog build was already recorded, followed by carts, checkout, orders and UI. Configuration defined the build projects and event routes.
 
 The recorded source revision for that campaign was `72865a5f041a307059a9222f5964af3a069d8e37`. The existing tested catalog image was first promoted to staging through its configured release event/project; dev and staging backing services were unchanged and the earlier staging order remained present.
 
@@ -286,7 +288,7 @@ The full application follow-up exercised the upstream shopping scenario five tim
 
 Final promotion pinned the exact image digests tested in dev. A setup replay had emitted extra build events for three services, so selecting mutable tags would not have established identity; the digest-pinned releases explicitly resolved that ambiguity. Backing-service pods were preserved.
 
-Evidence: `.prodplane/rehearsal/promotion/result.json`, `.prodplane/rehearsal/full-application/result.json`, `images.json`, `pinned-deliveries.json`, and the shopping-result files in that directory.
+Evidence: `.eksplane/rehearsal/promotion/result.json`, `.eksplane/rehearsal/full-application/result.json`, `images.json`, `pinned-deliveries.json`, and the shopping-result files in that directory.
 
 ## 10. Isolated cold installation
 
@@ -310,15 +312,15 @@ A first browser purchase changed the persisted order count from zero to one, wit
 
 The cold run still used explicit transports for EKS authentication, hosted build execution, registry addressing, load-balancer traffic, DNS and EFS. Local Docker mounts, container-runtime registry settings and service endpoints needed correction. TLS certificate verification was disabled only in the CloudWatch test overlay. VPN was excluded. This was a cold local installation test with real workloads, not a live AWS installation.
 
-Evidence: `.prodplane/cold-start/evidence/result.json`, `source-fixes.json`, `startup-order-result.json`, `tested-source.json`, `first-purchase.json`, and the before/after add-on logs in that directory.
+Evidence: `.eksplane/cold-start/evidence/result.json`, `source-fixes.json`, `startup-order-result.json`, `tested-source.json`, `first-purchase.json`, and the before/after add-on logs in that directory.
 
 ## 11. Final comparison with other platforms
 
-The final comparison on **15 November 2026** exercised the same application journey in Prodplane, Kubefirst, AWS EKS Blueprints and Atmos. Each reached the defined finish line: five application services plus backing services in dev/staging, ten ready pods and three bound data claims per environment, separate credentials/data, working routes, retained orders and successful purchases after promotion.
+The final comparison on **15 November 2026** exercised the same application journey in Eksplane, Kubefirst, AWS EKS Blueprints and Atmos. Each reached the defined finish line: five application services plus backing services in dev/staging, ten ready pods and three bound data claims per environment, separate credentials/data, working routes, retained orders and successful purchases after promotion.
 
-Each built the same UI source revision, `89f662046366c54a64950ea65df334997f71eb0d`, and promoted its exact dev-tested image digest to staging without rebuilding. The shared application source was kept unchanged. Prodplane's fixture used a declared wrapper to write application values before the unchanged stock deployment commands.
+Each built the same UI source revision, `89f662046366c54a64950ea65df334997f71eb0d`, and promoted its exact dev-tested image digest to staging without rebuilding. The shared application source was kept unchanged. Eksplane's fixture used a declared wrapper to write application values before the unchanged stock deployment commands.
 
-Prodplane's lane recorded:
+Eksplane's lane recorded:
 
 - Five cluster states and two `app_deploy` environment states: **seven states**.
 - **13 successful local CodeBuild jobs**. Two earlier attempts failed on local Docker networking before compilation and passed after transport correction.
@@ -331,9 +333,9 @@ The comparison used NFS CSI/server storage and Kind authentication transports. I
 
 Kubefirst exercised a configured GitLab/Argo/Kaniko/ChartMuseum/GitOps path with a manual staging gate. EKS Blueprints supplied an AWS foundation with separately assembled application GitOps/build steps. Atmos exercised configuration inheritance and native Helm/Kubernetes operations. These were different product boundaries, not four interchangeable installers.
 
-The work was interleaved and agent-operated, with prior familiarity and debugging favoring Prodplane. Its roughly five-hour aggregate control-time record was not a human setup-time measurement. The comparison supported specific workflow distinctions, not a universal winner or a production-readiness ranking.
+The work was interleaved and agent-operated, with prior familiarity and debugging favoring Eksplane. Its roughly five-hour aggregate control-time record was not a human setup-time measurement. The comparison supported specific workflow distinctions, not a universal winner or a production-readiness ranking.
 
-Evidence: `.prodplane/comparison/2026-11-15/report.md`, `comparison-results.json`, `prodplane/runtime-result.json`, `operator-actions.json`, `application-contract.json`, and `experiment.json`.
+Evidence: `.eksplane/comparison/2026-11-15/report.md`, `comparison-results.json`, `eksplane/runtime-result.json`, `operator-actions.json`, `application-contract.json`, and `experiment.json`.
 
 ## 12. Release and documentation verification
 
@@ -369,11 +371,11 @@ The primary evidence resides in four local, Git-ignored collections:
 
 | Collection | Contents |
 | --- | --- |
-| `.prodplane/review/` | Configuration checks, generic workloads, initial emulator attempts, retail tests and official local-agent results. |
-| `.prodplane/rehearsal/` | Connected two-environment installation, delivery, failure injection, traffic, storage, native-component follow-ups, token exchange, lifecycle, caches and source-build promotion. |
-| `.prodplane/cold-start/` | Fresh-install isolation, nine states, source correction, ten jobs and first-purchase evidence. |
-| `.prodplane/comparison/2026-11-15/` | Four-platform protocol, source inventory, per-platform results and comparative assessment. |
+| `.eksplane/review/` | Configuration checks, generic workloads, initial emulator attempts, retail tests and official local-agent results. |
+| `.eksplane/rehearsal/` | Connected two-environment installation, delivery, failure injection, traffic, storage, native-component follow-ups, token exchange, lifecycle, caches and source-build promotion. |
+| `.eksplane/cold-start/` | Fresh-install isolation, nine states, source correction, ten jobs and first-purchase evidence. |
+| `.eksplane/comparison/2026-11-15/` | Four-platform protocol, source inventory, per-platform results and comparative assessment. |
 
-Paths in this document identify retained local evidence; they are not promises that a public clone includes those files. The recorded temporary workspaces included `/tmp/prodplane-cold-if_5atw0` and `/tmp/prodplane-comparison-9on6rhsp`; their continued existence is not required to understand this account and is not asserted here.
+Paths in this document identify retained local evidence; they are not promises that a public clone includes those files. Temporary workspaces from the original executions are not required to understand this account and are not assumed to still exist.
 
 Raw collections contain test credentials, kubeconfigs, Terraform state, generated inputs, source copies and large execution logs. They remain ignored. This document preserves the detailed test account without publishing those private runtime artifacts. No test credentials, private signing keys or source-authentication tokens are included.

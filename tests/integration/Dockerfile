@@ -1,0 +1,39 @@
+FROM ubuntu:24.04
+
+ARG DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    bash ca-certificates curl git unzip jq python3 python3-venv \
+    docker.io docker-compose-v2 iproute2 iptables openssl procps \
+    nfs-common util-linux xz-utils make gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+ARG TERRAFORM_VERSION=1.9.8
+ARG HELM_VERSION=3.17.3
+ARG KIND_VERSION=0.27.0
+ARG KUBECTL_VERSION=1.32.2
+ARG AWSCLI_VERSION=2.35.0
+ARG EMULATOR_VERSION=1.0.345
+
+RUN curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip" -o /tmp/terraform.zip \
+    && unzip /tmp/terraform.zip terraform -d /usr/local/bin \
+    && curl -fsSL "https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz" | tar -xz -C /tmp \
+    && install /tmp/linux-amd64/helm /usr/local/bin/helm \
+    && curl -fsSL "https://kind.sigs.k8s.io/dl/v${KIND_VERSION}/kind-linux-amd64" -o /usr/local/bin/kind \
+    && curl -fsSL "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/linux/amd64/kubectl" -o /usr/local/bin/kubectl \
+    && chmod +x /usr/local/bin/kind /usr/local/bin/kubectl \
+    && curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-${AWSCLI_VERSION}.zip" -o /tmp/aws.zip \
+    && unzip -q /tmp/aws.zip -d /tmp && /tmp/aws/install \
+    && curl -fsSL "https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/aws-emulator_${EMULATOR_VERSION}-1_amd64.deb" -o /tmp/emulator.deb \
+    && apt-get update && apt-get install -y /tmp/emulator.deb \
+    && rm -rf /tmp/aws /tmp/aws.zip /tmp/terraform.zip /tmp/linux-amd64 /tmp/emulator.deb /var/lib/apt/lists/*
+
+RUN python3 -m venv /opt/lab-python
+ENV PATH="/opt/lab-python/bin:${PATH}"
+COPY requirements.txt /opt/lab/requirements.txt
+RUN pip install --no-cache-dir -r /opt/lab/requirements.txt
+RUN apt-get update && apt-get install -y --no-install-recommends nodejs npm haproxy \
+    && rm -rf /var/lib/apt/lists/*
+RUN playwright install --with-deps chromium
+ENV AWS_EC2_METADATA_DISABLED=true EMULATOR_TELEMETRY=off PYTHONUNBUFFERED=1
+WORKDIR /work
+ENTRYPOINT ["python", "/source/tests/integration/lab.py"]

@@ -36,7 +36,8 @@ SUMMARIES = {
 }
 DOCS = ["README.md", "docs/getting-started.md", "docs/application-boundary.md",
         "docs/configuration-contracts.md", "docs/platform-capabilities.md",
-        "aws/terraform/README.md", "deployment/README.md", "deployment/charts/workload/README.md"]
+        "aws/terraform/README.md", "deployment/README.md", "deployment/charts/workload/README.md",
+        "tests/integration/README.md"]
 
 
 def strip_interpolation(value):

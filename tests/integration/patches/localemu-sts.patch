@@ -1,0 +1,58 @@
+diff --git a/src/localemu/services/sts/provider.py b/src/localemu/services/sts/provider.py
+index a598549..abc2101 100644
+--- a/src/localemu/services/sts/provider.py
++++ b/src/localemu/services/sts/provider.py
+@@ -308,6 +308,12 @@ def _trust_policy_allows_web_identity(
+             if claims is not None:
+                 idp_host = idp_host_override or (issuer or "").split("://", 1)[-1].rstrip("/") or f
+                 condition_context = {f"{idp_host}:{k}": v for k, v in claims.items()}
++                # Kubernetes encodes a single audience as a JWT array. IAM's
++                # OIDC audience context is a single value for that case.
++                audience_key = f"{idp_host}:aud"
++                audience = condition_context.get(audience_key)
++                if isinstance(audience, list) and len(audience) == 1:
++                    condition_context[audience_key] = audience[0]
+                 if not matches_conditions(st, condition_context):
+                     continue
+             return True
+@@ -844,6 +850,12 @@ class StsProvider(StsApi, ServiceLifecycleHook):
+         # the trust policy was non-empty - so a role with
+         # ``Principal: {AWS: alice}`` accepted ANY web-identity token.
+         role = _resolve_role(target_account_id, role_arn)
++        if role is None:
++            raise CommonServiceException(
++                code="AccessDenied",
++                message=f"Not authorized to perform sts:AssumeRoleWithWebIdentity on resource: {role_arn}",
++                status_code=403,
++            )
+         if role:
+             issuer = _extract_jwt_issuer(web_identity_token)
+             claims = None
+@@ -856,5 +868,27 @@ class StsProvider(StsApi, ServiceLifecycleHook):
+             # An issuer nobody registered (e.g. LocalEmu's own Cognito
+             # issuer) keeps the pre-existing structural-only check.
+             provider = _find_registered_oidc_provider(target_account_id, issuer)
++            if provider is None:
++                # A role restricted to registered OIDC providers must never fall
++                # through to the legacy structural-only token path. Preserve
++                # that separate compatibility path for built-in provider aliases.
++                from moto.iam.models import iam_backends
++                registered = iam_backends[target_account_id]["global"].open_id_providers
++                document = role.assume_role_policy_document
++                document = json.loads(document) if isinstance(document, str) else document
++                statements = document.get("Statement", [])
++                statements = [statements] if isinstance(statements, dict) else statements
++                federated = []
++                for statement in statements:
++                    principal = statement.get("Principal", {})
++                    if statement.get("Effect") == "Allow" and isinstance(principal, dict):
++                        values = principal.get("Federated", [])
++                        federated.extend([values] if isinstance(values, str) else values)
++                if federated and all(value in registered for value in federated):
++                    raise CommonServiceException(
++                        code="InvalidIdentityToken",
++                        message="Token issuer does not match a registered provider trusted by the role",
++                        status_code=400,
++                    )
+             if provider is not None:
+                 from localemu.services.sts.oidc_local import verify_web_identity_token

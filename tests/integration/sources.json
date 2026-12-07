@@ -1,0 +1,9 @@
+{
+  "metadata": {"url": "https://github.com/aws/amazon-ec2-metadata-mock.git", "revision": "bdf3096a6413e4e5ba90ea5890224f847f676faa"},
+  "authenticator": {"url": "https://github.com/kubernetes-sigs/aws-iam-authenticator.git", "revision": "5936370cd39540319ebb2cd9b02d4f59ba8694d3"},
+  "identity-webhook": {"url": "https://github.com/aws/amazon-eks-pod-identity-webhook.git", "revision": "9e825876286f308540ee887888eccb991c74a168"},
+  "jwt-verify": {"url": "https://github.com/awslabs/aws-jwt-verify.git", "revision": "8f8352630a3ba5d07a4e364b1425b032597f66d8"},
+  "codebuild": {"url": "https://github.com/aws/aws-codebuild-docker-images.git", "revision": "e2842e2f8fe138b275f378ebc46bfbbd561f391d"},
+  "retail": {"url": "https://github.com/aws-containers/retail-store-sample-app.git", "revision": "d7a380b843e0759e58754f74188ea18252a51415"},
+  "localemu": {"url": "https://github.com/localemu/localemu.git", "revision": "01a9287887a4703056591475d48764d1bda6e7e3"}
+}

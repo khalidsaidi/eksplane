@@ -1,0 +1,11 @@
+app:
+  persistence:
+    provider: mysql
+    secret:
+      create: false
+mysql:
+  create: true
+  persistentVolume:
+    enabled: true
+    size: 1Gi
+    storageClass: efs-sc

@@ -237,6 +237,18 @@ codex plugin add eksplane-local@eksplane
 
 Production `--execute` runs stay with the operator at a terminal, with or without the plugins.
 
+## Test locally
+
+The [integration lab](tests/integration/README.md) provides the prerequisites, AWS Emulator setup, pinned tool/source versions, local adapters, application fixtures and executable checks. It runs the existing operators, real container builds and Helm releases, AWS Retail Store in dev/staging, native storage and identity components, load-balancer reconciliation, cache behavior and environment lifecycle.
+
+After completing the documented host prerequisites, run:
+
+```bash
+bash tests/integration/run.sh all
+```
+
+The lab generates its own credentials and configuration in an isolated container. Results and cleanup instructions are printed for each run; no AWS account is required. The [testing record](docs/testing-record.md) describes the original development campaigns and their verification boundaries.
+
 ## References
 
 - [Configuration contracts](docs/configuration-contracts.md)
@@ -244,6 +256,7 @@ Production `--execute` runs stay with the operator at a terminal, with or withou
 - [Capabilities and ownership](docs/platform-capabilities.md)
 - [Terraform components](aws/terraform/README.md)
 - [Deployment templates and tools](deployment/README.md)
+- [Reproduce the local test suite](tests/integration/README.md)
 - [Detailed testing record and verification boundaries](docs/testing-record.md)
 
 ## License
