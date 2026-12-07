@@ -34,7 +34,7 @@ FUNNEL (yesterday vs the 7 days before)
   Evaluated · site visitors    9  (vs 0.0/day)  ▁▁▁▁▁▁▁█  [PostHog, cookieless daily uniques]
   Installed · copied install   2  (vs 0.0/day)  ▁▁▁▁▁▁▁█  [copy events on eksplane.xyz]
   Installed · connections      5  (vs 0.3/day)  ▁▁▁▁▁▁▃█  [MCP initialize from assistants]
-  Activated · tool calls       4 (Claude-User 3, openai-mcp 1)  (vs 0.3/day)  ▁▁▁▁▁▁▄█  [assistant tool calls]
+  Activated · tool calls       4 (Claude-User 3, openai-mcp 1)  (vs 0.3/day)  ▁▁▁▁▁▁▄█  [assistant tool calls (PostHog)]
   Got value · passed           3  (vs 0.3/day)  ▁▁▁▁▁▁▅█  [calls whose result was usable]
   Came back · active days      Claude-User 2/7, openai-mcp 1/7  [days in the last 7 with a real tool call, by assistant]
   Evaluated · GitHub visitors  7  (vs 4.4/day)  ▁▁▁▁▁█▂▂  [GitHub traffic, ~1 day lag]

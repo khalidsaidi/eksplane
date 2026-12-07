@@ -33,6 +33,27 @@ def send(model, html_body, text_body, post=None):
     return r.json().get("id")
 
 
+def deliver_github(model, body, post=None):
+    """Open one issue per day in the private report repo. GitHub emails it to the owner (watching + @mention)."""
+    repo, token = os.environ["REPORT_REPO"], os.environ["REPORT_REPO_TOKEN"]
+    payload = {"title": model["subject"], "body": body, "labels": ["daily-report"]}
+    if post:
+        return post(repo, payload)
+    import httpx
+
+    r = httpx.post(f"https://api.github.com/repos/{repo}/issues", json=payload, timeout=30,
+                   headers={"authorization": f"Bearer {token}", "accept": "application/vnd.github+json"})
+    r.raise_for_status()
+    return r.json()["html_url"]
+
+
+def deliver(model, html_body, text_body):
+    """Resend when its key is set; otherwise a GitHub issue in REPORT_REPO."""
+    if os.environ.get("RESEND_API_KEY"):
+        return send(model, html_body, text_body)
+    return deliver_github(model, render.markdown_report(model, mention=config.OWNER_LOGIN))
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="report")
     p.add_argument("--dry-run", action="store_true")
@@ -57,6 +78,7 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     (out / "report.html").write_text(html_body)
     (out / "report.txt").write_text(text_body)
+    (out / "report.md").write_text(render.markdown_report(model, mention=config.OWNER_LOGIN))
     (out / "report.json").write_text(json.dumps(model, indent=2))
     print(model["subject"])
 
@@ -66,7 +88,7 @@ def main(argv=None):
     elif sent and not args.resend:
         print(f"already sent for {day} ({sent}); pass --resend to send again")
     else:
-        sent = {"id": send(model, html_body, text_body), "at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
+        sent = {"id": deliver(model, html_body, text_body), "at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
         print(f"sent: {sent['id']}")
     if not args.fixture:
         path.write_text(json.dumps({"date": day.isoformat(), "sources": sources, "sent": sent}, indent=1, sort_keys=True))

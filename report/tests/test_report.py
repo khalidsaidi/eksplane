@@ -37,7 +37,7 @@ class Report(unittest.TestCase):
         self.assertEqual(watch[0]["kind"], "Watch")
         self.assertIn("usage not readable", model["subject"])
         self.assertNotIn("0 tool calls", model["subject"])
-        self.assertIn(("Activated", "not readable today", "", "", "PostHog"), model["funnel"])
+        self.assertIn(("Activated", "not readable today", "", "", "PostHog and server logs"), model["funnel"])
 
     def test_collector_exception_is_captured(self):
         def boom(http, day):
@@ -78,7 +78,7 @@ class Report(unittest.TestCase):
         sent = []
         with tempfile.TemporaryDirectory() as d, \
                 mock.patch.object(cli.collectors, "collect", lambda day: fixture()), \
-                mock.patch.object(cli, "send", lambda m, h, t: sent.append(m["subject"]) or f"id{len(sent)}"):
+                mock.patch.object(cli, "deliver", lambda m, h, t: sent.append(m["subject"]) or f"id{len(sent)}"):
             args = ["--date", "2026-12-07", "--data", d, "--out", d + "/out"]
             cli.main(args)
             cli.main(args)
@@ -96,6 +96,37 @@ class Report(unittest.TestCase):
         self.assertTrue(got["from"].endswith("@send.eksplane.xyz>"))
         self.assertEqual((got["html"], got["text"]), ("<html>", "text"))
         self.assertNotIn("List-Unsubscribe", json.dumps(got))
+
+    def test_usage_falls_back_to_server_logs(self):
+        sources = fixture()
+        sources["posthog"] = {"ok": True, "as_of": "2026-12-08T13:31:02+00:00", "data": None, "error": None,
+                              "skipped": "not configured (POSTHOG_API_KEY not set)"}
+        sources["logs"] = {"ok": True, "as_of": "2026-12-08T13:31:02+00:00", "error": None, "data": {
+            "calls": [{"day": "2026-12-07", "class": "assistant", "client": "Claude-User", "calls": 2},
+                      {"day": "2026-12-07", "class": "crawler", "client": "GoogleStackdriverMonitoring-UptimeChecks",
+                       "calls": 864}],
+            "connects": [{"day": "2026-12-07", "class": "assistant", "n": 3}],
+            "first_seen_in_window": {"Claude-User": "2026-12-07"}}}
+        model = rules.build(DAY, sources)
+        self.assertIn("first tool call from claude-user", model["subject"])
+        self.assertFalse([a for a in model["actions"] if a["key"] in ("source-posthog", "source-logs")])
+        rows = {r[0]: r for r in model["funnel"]}
+        self.assertEqual(rows["Activated · tool calls"][1], "2 (Claude-User 2)")
+        self.assertEqual(rows["Got value"][1], "not measured yet")
+        self.assertIn("not configured", render.text_report(model))
+
+    def test_markdown_issue(self):
+        model = rules.build(DAY, fixture())
+        md = render.markdown_report(model, mention="khalidsaidi")
+        self.assertTrue(md.startswith("@khalidsaidi"))
+        self.assertIn("## Actions", md)
+        self.assertIn("| Stage | Yesterday |", md)
+        got = {}
+        with mock.patch.dict("os.environ", {"REPORT_REPO": "khalidsaidi/eksplane-reports", "REPORT_REPO_TOKEN": "t"}):
+            url = cli.deliver_github(model, md, post=lambda repo, p: got.update(p, repo=repo) or "u")
+        self.assertEqual(url, "u")
+        self.assertEqual(got["title"], model["subject"])
+        self.assertEqual(got["repo"], "khalidsaidi/eksplane-reports")
 
     def test_previous_day_drives_since_yesterday(self):
         prev = copy.deepcopy(fixture())

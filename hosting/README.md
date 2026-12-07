@@ -17,3 +17,10 @@ DNS (registrar: GoDaddy): `eksplane.xyz` A `199.36.158.100` and TXT `hosting-sit
 Tool use: `hosting/usage.sh [days]` counts connections and tool calls by day, tool and client from the server's `mcp_usage` log lines, which hold no IPs or inputs.
 
 `GET /mcp` returns 405 at once (the server is stateless and JSON-only, so it offers no SSE stream). Before this, a GET was held open until the 60 s timeout and billed the whole minute.
+
+## Monitoring and the daily report
+
+- **Errors:** Sentry org `eksplane`, project `eksplane-mcp` (DSN in the `SENTRY_DSN` env var). **Usage:** PostHog project 795804 (`POSTHOG_TOKEN` env var, public). Both are no-ops when unset. Keep both env vars on every `gcloud run deploy` (they persist across `--source` deploys).
+- **Uptime:** Cloud Monitoring checks "eksplane mcp tool call" and "eksplane health"; alert policy "eksplane.xyz down" emails the owner.
+- **Budget:** 14 CAD/month on the billing account, scoped to this project.
+- **Daily report:** code in `report/`; it runs from the private repo `khalidsaidi/eksplane-reports` (workflow `daily-report`, 13:30 UTC), which opens a daily issue that GitHub emails to the owner. Dry run locally: `python -m report --dry-run --data /tmp/rd` (with `REPORT_QUOTA_PROJECT=eksplane-prod-fb7c7f` when using your own gcloud credentials).

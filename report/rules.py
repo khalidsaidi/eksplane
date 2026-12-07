@@ -69,16 +69,28 @@ class Builder:
                          "hygiene", "today", f"source-{name}")
 
     def usage(self):
-        ph = self.data("posthog")
-        if ph is None:
-            self.funnel.append(("Activated", "not readable today", "", "", "PostHog"))
+        ph, lg = self.data("posthog"), self.data("logs")
+        if ph is None and lg is None:
+            self.funnel.append(("Activated", "not readable today", "", "", "PostHog and server logs"))
             return
+        if ph is None:  # PostHog not configured or failing: counts from the server's own log lines, no outcomes
+            ph = {"calls": [dict(r, ok=None) for r in lg["calls"]], "connects": lg["connects"], "tools": [],
+                  "failing": [], "verdicts": [], "active_days": [], "site": None, "referrers": [],
+                  "first_seen": [{"client": c, "first": f} for c, f in lg.get("first_seen_in_window", {}).items()]}
+            per_client = {}
+            for r in ph["calls"]:
+                if r["class"] == "assistant" and r["day"] in self.days[1:]:
+                    per_client.setdefault(r["client"], set()).add(r["day"])
+            ph["active_days"] = [{"client": c, "days": len(d)} for c, d in per_client.items()]
+            self.usage_source = "server logs"
+        else:
+            self.usage_source = "PostHog"
         by_day, ok_by_day, clients_y = defaultdict(int), defaultdict(int), defaultdict(int)
         scripts_y = crawlers_y = 0
         for r in ph["calls"]:
             if r["class"] == "assistant":
                 by_day[r["day"]] += r["calls"]
-                ok_by_day[r["day"]] += r["ok"]
+                ok_by_day[r["day"]] += r["ok"] or 0
                 if r["day"] == self.days[-1]:
                     clients_y[r["client"]] += r["calls"]
             elif r["day"] == self.days[-1]:
@@ -100,10 +112,13 @@ class Builder:
             ("Installed · connections", _fmt(connects[self.days[-1]]), compare(connects[self.days[-1]], [connects[d] for d in self.days[:-1]]),
              spark([connects[d] for d in self.days]), "MCP initialize from assistants"),
             ("Activated · tool calls", f"{_fmt(y)} ({clients})", compare(y, hist), spark([by_day[d] for d in self.days]),
-             "assistant tool calls"),
-            ("Got value · passed", _fmt(oky), compare(oky, okh), spark([ok_by_day[d] for d in self.days]),
-             "calls whose result was usable"),
+             f"assistant tool calls ({self.usage_source})"),
         ]
+        if self.usage_source == "PostHog":
+            self.funnel.append(("Got value · passed", _fmt(oky), compare(oky, okh), spark([ok_by_day[d] for d in self.days]),
+                                "calls whose result was usable"))
+        else:
+            self.funnel.append(("Got value", "not measured yet", "", "", "outcomes need the PostHog key"))
         active = {r["client"]: r["days"] for r in ph["active_days"]}
         self.funnel.append(("Came back · active days", ", ".join(f"{c} {d}/7" for c, d in sorted(active.items())) or "0",
                             "", "", "days in the last 7 with a real tool call, by assistant"))
@@ -136,6 +151,9 @@ class Builder:
         if connects[self.days[-1]] and not y:
             self.stuck.append(f"{connects[self.days[-1]]} assistant connections made no tool call")
         # site
+        if ph["site"] is None:
+            self.funnel.insert(0, ("Evaluated · site visitors", "not measured yet", "", "", "needs the PostHog key"))
+            return
         site = {r["day"]: r for r in ph["site"]}
         views = [site.get(d, {}).get("visitors", 0) for d in self.days]
         copies = [site.get(d, {}).get("copies", 0) for d in self.days]
@@ -154,7 +172,9 @@ class Builder:
         views = gh.get("views") or {}
         y = views.get(self.days[-1], [0, 0])
         hist = [views.get(d, [0, 0])[1] for d in self.days[:-1]]
-        if "traffic_error" in gh:
+        if "traffic_skipped" in gh:
+            self.funnel.append(("Evaluated · GitHub", "not measured yet", "", "", "GitHub traffic needs GH_READ_TOKEN"))
+        elif "traffic_error" in gh:
             self.funnel.append(("Evaluated · GitHub", "not readable", "", "", gh["traffic_error"]))
         else:
             self.funnel.append(("Evaluated · GitHub visitors", _fmt(y[1]), compare(y[1], hist),
@@ -173,7 +193,9 @@ class Builder:
                      "1 h", "Claude", "blocks", "today", "ci-main")
         elif ci:
             self.clear.append("CI green")
-        if gh.get("security_error"):
+        if gh.get("security_skipped"):
+            pass
+        elif gh.get("security_error"):
             self.act("Watch", "Security alerts could not be read", gh["security_error"],
                      "A vulnerable dependency or leaked key would go unnoticed.",
                      "Give the report token read access to security events.",
@@ -294,6 +316,21 @@ class Builder:
                      f"https://console.cloud.google.com/security/secret-manager?project={config.GCP_PROJECT}",
                      "5 min", "You", "hygiene", "later", "key-backup")
 
+    def search(self):
+        sc = self.data("search")
+        if sc is None:
+            return
+        days = sorted(sc["days"])
+        if not days:
+            self.funnel.insert(0, ("Seen · Google", "no data yet", "", "", "Search Console, ~2 days behind"))
+            return
+        last = days[-1]
+        imp = [sc["days"][d]["impressions"] for d in days]
+        self.funnel.insert(0, ("Seen · Google", f"{_fmt(imp[-1])} impressions · {sc['days'][last]['clicks']} clicks",
+                               compare(imp[-1], imp[:-1][-7:]), spark(imp[-8:]), f"Search Console, {last}"))
+        if sc["queries"]:
+            self.stuck.append("Top searches (Google): " + ", ".join(f"{q['query']} {q['impressions']}" for q in sc["queries"][:3]))
+
     def platform(self):
         k = self.data("eks")
         if not k:
@@ -325,7 +362,8 @@ class Builder:
 
     def build(self):
         self.headline_calls, self.headline_clients, self.week_calls, self.spend = 0, {}, None, None
-        for step in (self.source_failures, self.usage, self.github, self.server, self.reliability, self.platform):
+        self.usage_source = None
+        for step in (self.source_failures, self.usage, self.search, self.github, self.server, self.reliability, self.platform):
             step()
         self.actions.sort(key=lambda a: (-a["score"], EFFORT_ORDER.get(a["effort"], 9)))
         down = any(a["key"].startswith("uptime-") for a in self.actions)
@@ -352,7 +390,7 @@ class Builder:
         headline = use + (f" Most important: {top['title'][0].lower() + top['title'][1:]}." if top else " Nothing needs you today.")
         return {"date": self.day.isoformat(), "subject": subject, "headline": headline, "chips": self.chips[:4],
                 "actions": self.actions, "funnel": self.funnel, "stuck": self.stuck, "wins": self.wins[:3],
-                "clear": self.clear, "sources": {k: {"ok": v["ok"], "as_of": v["as_of"], "error": v.get("error")}
+                "clear": self.clear, "sources": {k: {"ok": v["ok"], "as_of": v["as_of"], "error": v.get("error"), "skipped": v.get("skipped")}
                                                  for k, v in self.sources.items()}}
 
 

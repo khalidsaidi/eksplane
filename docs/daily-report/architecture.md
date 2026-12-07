@@ -22,6 +22,26 @@ Status: proposal, revised 2026-12-06. Built from [audit.md](audit.md). Nothing h
 
 **Cadence:** alerts are instant; the morning email is a 2-minute read; a 30-minute weekly review in PostHog looks at funnels and trends. At zero users, most of the owner's time goes to getting users, and measurement only needs to be good enough to spot the first real one.
 
+## As built (2026-12-07)
+
+What runs today, and where it differs from the plan below. Each difference is the closest safe option to what was planned.
+
+| Piece | Live | Difference from the plan |
+|---|---|---|
+| `GET /mcp` | 405 in ~0.2 s (was a 60 s hold) | none |
+| Security | Dependabot alerts, secret scanning, push protection on | none |
+| Budget | 14 CAD/month on eksplane-prod-fb7c7f, alerts at 50/90/100% actual and 100% forecast | the billing account is in CAD, so 14 CAD ≈ US$10 |
+| Renovate | Mend Renovate app on khalidsaidi/eksplane only; `renovate.json` weekly | none |
+| PostHog | US project 795804 "Eksplane": autocapture off, replay off, cookieless server hash on, client IPs discarded, America/Edmonton; server events and site page views live | the public `phc_` token is a plain Cloud Run env var, not a Secret Manager secret (it is public by design) |
+| Sentry | Separate org **eksplane** (Developer plan), project eksplane-mcp; data scrubber, default scrubbers and "prevent storing IPs" on; DSN in Cloud Run env | Sentry's MCP integration is disabled because its spans can carry tool arguments; Sentry SDK pinned to 2.x |
+| Uptime | Cloud Monitoring checks "eksplane mcp tool call" (POST `release_info`, matcher `"isError":false`) and "eksplane health", 5 min, 3 regions; policy "eksplane.xyz down" emails the owner | the matcher is `"isError":false`, because the tool's JSON is escaped inside the MCP response |
+| Search Console | Domain property eksplane.xyz verified by TXT at GoDaddy; sitemap submitted; digest service account has Restricted access | none |
+| Digest identity | Service account `eksplane-digest@` (Monitoring Viewer, Logging Viewer, Secret Manager Viewer) through Workload Identity Federation pool `github`, limited to `khalidsaidi/eksplane` and `khalidsaidi/eksplane-reports` on `main` | adds Logging Viewer (below) |
+| **Delivery** | Workflow `daily-report` in the **private** repo [khalidsaidi/eksplane-reports](https://github.com/khalidsaidi/eksplane-reports) opens one issue per day, titled with the verdict and @mentioning the owner; GitHub emails it (sent by github.com, so SPF, DKIM and DMARC pass). Snapshots are committed to that repo | Resend's free plan on the owner's existing Resend team is at its domain limit, and a second team is a paid feature, so there is no `report@send.eksplane.xyz` sender and no Resend DNS records. The report is private because it carries security-alert counts. The Resend path stays in the code and is used if `RESEND_API_KEY` is set |
+| Usage numbers | Read from the server's own `mcp_usage` log lines through Cloud Logging, with no key | PostHog becomes optional: with `POSTHOG_API_KEY` set in eksplane-reports, the report adds site visitors, install clicks, outcomes and stuck points |
+| Optional keys | `POSTHOG_API_KEY`, `SENTRY_TOKEN` (internal integration "eksplane-report", read-only, eksplane org only), `GH_READ_TOKEN` (fine-grained, read-only, this repo only) | a missing key shows as "not configured" in the footer, not as a daily Watch action. GitHub and Sentry already email security alerts and new errors directly |
+| DMARC | unchanged (`p=quarantine`, GoDaddy's `rua`) | the rule "add records only, never change one" rules out pointing `rua` at the owner |
+
 ## 1. Content spec (the email)
 
 Empty blocks are dropped. **Send order:** subject, headline, since yesterday, **Actions**, funnel, where people get stuck, wins, all clear, footer.
