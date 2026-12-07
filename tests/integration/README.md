@@ -185,6 +185,11 @@ the code and results:
 - The stock ALB controller writes actual ELB API rules and registrations. The
   local HTTP traffic adapter consumes those objects; it does not constitute a
   managed AWS ALB or proof of VPC/security-group enforcement.
+  Rollout checks require staging to stay available during a dev replacement,
+  both targets to recover, successful requests after convergence and browser
+  purchases in both environments. Transient dev responses are recorded rather
+  than treated as proof of zero downtime: application charts own startup and
+  draining behavior, and the local adapter polls registrations every two seconds.
   Kind has no VPC-CNI ENIs, so the fixture uses the controller's
   [caller-managed security groups](https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/ingress/annotations/#security-groups)
   with explicit frontend/backend rules. ENI discovery and automatic backend-rule
