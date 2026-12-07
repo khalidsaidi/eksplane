@@ -22,7 +22,7 @@ Status key: **Measured** (usable today), **Partly** (exists but can't answer the
 | Seen | Directory and aggregator crawlers | Measured | Cloud Run request logs, user agent | ~1 min | crawlers with generic user agents | they *are* the bots | Free (already logged) |
 | Evaluated | eksplane.xyz visitors, pages | Not measured | none (no analytics tag; `/sitemap.xml` is 404) | — | everything | — | Hosting logs, above |
 | Evaluated | GitHub views, referrers, paths | Measured, 14-day window | `gh api repos/khalidsaidi/eksplane/traffic/*` | daily, ~1 day lag | anything older than 14 days; views hide individual visits | GitHub filters some | Free; needs a daily snapshot to keep history |
-| Installed | install or copy-config clicks | Not measured | none | — | — | — | Small beacon endpoint (event name only) |
+| Installed | install or copy-config clicks | Not measured | none | — | — | — | PostHog click events on the site (architecture §2.3) |
 | Installed | plugin installs (Claude, Codex, ChatGPT) | Not measured, no API | — | — | — | — | Not available; use first connections instead |
 | Installed | repo clones | Partly | GitHub traffic clones | daily | who; bots and CI dominate (310 clones from 103 cloners on Dec 3 = directory scans) | no | Free |
 | Installed | first connection per assistant | Partly | `mcp_usage` `initialize` lines (since 2026-12-06 22:17) | ~1–2 min (ingestion lag) | Claude's proxy rarely sends `initialize`; listings not logged | by client name | Free |
