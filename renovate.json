@@ -1,29 +1,65 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": [
+    "config:recommended"
+  ],
   "timezone": "America/Edmonton",
-  "schedule": ["before 6am on monday"],
+  "schedule": [
+    "before 6am on monday"
+  ],
   "dependencyDashboard": true,
   "prConcurrentLimit": 5,
-  "labels": ["dependencies"],
+  "labels": [
+    "dependencies"
+  ],
   "packageRules": [
     {
       "description": "AWS providers move together",
-      "matchManagers": ["terraform"],
-      "matchDepNames": ["hashicorp/aws", "aws"],
+      "matchManagers": [
+        "terraform"
+      ],
+      "matchDepNames": [
+        "hashicorp/aws",
+        "aws"
+      ],
       "groupName": "AWS provider"
     },
     {
       "description": "Kubernetes and Helm providers move together",
-      "matchManagers": ["terraform"],
-      "matchDepNames": ["hashicorp/kubernetes", "hashicorp/helm", "kubernetes", "helm"],
+      "matchManagers": [
+        "terraform"
+      ],
+      "matchDepNames": [
+        "hashicorp/kubernetes",
+        "hashicorp/helm",
+        "kubernetes",
+        "helm"
+      ],
       "groupName": "Kubernetes and Helm providers"
     },
     {
       "description": "GitHub Actions: group minor and patch",
-      "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
       "groupName": "GitHub Actions"
+    },
+    {
+      "description": "Minor and patch updates merge on their own once CI passes; majors wait for review",
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "pin",
+        "digest"
+      ],
+      "automerge": true,
+      "schedule": [
+        "at any time"
+      ]
     }
   ]
 }
