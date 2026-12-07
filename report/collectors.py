@@ -56,9 +56,11 @@ class Http:
 
 def _hogql(http, sql):
     key = os.environ["POSTHOG_API_KEY"]
-    r = http.post(f"{config.POSTHOG_HOST}/api/projects/{config.POSTHOG_PROJECT}/query/",
-                  headers={"authorization": f"Bearer {key}"},
-                  json={"query": {"kind": "HogQLQuery", "query": sql}, "name": "eksplane-report"})
+    r = http.client.post(f"{config.POSTHOG_HOST}/api/projects/{config.POSTHOG_PROJECT}/query/",
+                         headers={"authorization": f"Bearer {key}"},
+                         json={"query": {"kind": "HogQLQuery", "query": sql}, "name": "eksplane-report"})
+    if r.status_code >= 400:  # PostHog explains bad queries in the body; it never contains the key
+        raise RuntimeError(f"PostHog {r.status_code}: {r.text[:300]}")
     body = r.json()
     return [dict(zip(body["columns"], row)) for row in body["results"]]
 
@@ -69,7 +71,7 @@ def posthog(http, day):
     tz = config.TIMEZONE
     start = (day - dt.timedelta(days=7)).isoformat()
     end = day.isoformat()
-    d = f"toDate(timestamp, '{tz}')"
+    d = f"toDate(toTimeZone(timestamp, '{tz}'))"
     window = f"{d} >= toDate('{start}') AND {d} <= toDate('{end}')"
     yday = f"{d} = toDate('{end}')"
     q = {
@@ -83,7 +85,7 @@ def posthog(http, day):
                     countIf(properties.hit = 'none') AS no_hit, countIf(properties.error_class != '') AS errors
                     FROM events WHERE event = 'mcp_tool_call' AND properties.class = 'assistant' AND {yday}
                     GROUP BY tool ORDER BY calls DESC""",
-        "failing": f"""SELECT arrayJoin(JSONExtract(toString(properties.failing_inputs), 'Array(String)')) AS input,
+        "failing": f"""SELECT arrayJoin(JSONExtractArrayRaw(toString(properties.failing_inputs))) AS input,
                     count() AS n FROM events WHERE event = 'mcp_tool_call' AND properties.class = 'assistant'
                     AND {window} GROUP BY input ORDER BY n DESC LIMIT 5""",
         "verdicts": f"""SELECT properties.verdict AS verdict, count() AS n FROM events WHERE event = 'mcp_tool_call'
@@ -103,7 +105,18 @@ def posthog(http, day):
         "first_seen": f"""SELECT properties.client AS client, toString(min({d})) AS first FROM events
                     WHERE event = 'mcp_tool_call' AND properties.class = 'assistant' GROUP BY client""",
     }
-    return {name: _hogql(http, sql) for name, sql in q.items()}
+    out, errors = {}, {}
+    for name, sql in q.items():
+        try:
+            out[name] = _hogql(http, sql)
+        except Exception as exc:
+            out[name], errors[name] = [], str(exc)[:300]
+    if len(errors) == len(q):
+        raise RuntimeError("; ".join(f"{k}: {v}" for k, v in list(errors.items())[:2]))
+    for r in out.get("failing", []):
+        r["input"] = str(r.get("input", "")).strip('"')
+    out["query_errors"] = errors
+    return out
 
 
 # --- Sentry --------------------------------------------------------------------------------------------------------
