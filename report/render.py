@@ -1,0 +1,101 @@
+"""HTML (600 px, tables, inline CSS, no images) and plain-text renderings of one report model."""
+
+import datetime as dt
+import html
+
+from . import config
+
+# Mid-tone colours with a text label, so Gmail's forced dark mode keeps them readable.
+COL = {"Act": ("#9b1c1c", "#fdecec"), "Watch": ("#8a5a00", "#fff4d6"), "OK": ("#17663a", "#e6f4ea")}
+FONT = "15px/1.5 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+
+
+def esc(s):
+    return html.escape(str(s), quote=True)
+
+
+def _date_label(iso):
+    d = dt.date.fromisoformat(iso)
+    return d.strftime("%A, %B ") + str(d.day)
+
+
+def html_report(m):
+    td = "padding:8px 10px 8px 0;border-bottom:1px solid #e3e3e3;vertical-align:top"
+    h2 = "margin:26px 0 8px;font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:#555"
+    chips = "".join(f"<span style='display:inline-block;margin:0 6px 6px 0;padding:3px 9px;border:1px solid #d6d6d6;"
+                    f"border-radius:12px;font-size:12px;color:#444'>{esc(c)}</span>" for c in m["chips"])
+    acts = ""
+    for i, a in enumerate(m["actions"], 1):
+        fg, bg = COL[a["kind"]]
+        go = (f" · <a href='{esc(a['go'])}' style='color:#1a5fb4'>Claude: go</a>" if a.get("go") else "")
+        acts += (f"<table role='presentation' width='100%' style='border-collapse:collapse;margin:0 0 10px;"
+                 f"border:1px solid #e3e3e3'><tr><td style='padding:10px 12px'>"
+                 f"<div><span style='display:inline-block;font-size:11px;font-weight:700;color:{fg};background:{bg};"
+                 f"border-radius:9px;padding:1px 8px'>{a['kind']}</span> <strong>{i}. {esc(a['title'])}</strong></div>"
+                 f"<div style='margin-top:6px;font-size:13px;color:#444'><strong>Evidence:</strong> {esc(a['evidence'])}</div>"
+                 f"<div style='font-size:13px;color:#444'><strong>Why:</strong> {esc(a['why'])}</div>"
+                 f"<div style='margin-top:4px'><strong>Do:</strong> {esc(a['do'])}</div>"
+                 f"<div style='margin-top:6px;font-size:13px'><a href='{esc(a['link'])}' style='color:#1a5fb4'>Open</a>"
+                 f" · {esc(a['effort'])} · <strong>{esc(a['who'])}</strong>{go}</div></td></tr></table>")
+    if not acts:
+        acts = "<p style='margin:0'>Nothing needs you today.</p>"
+    rows = "".join(
+        f"<tr><td style='{td};font-weight:600'>{esc(s)}</td><td style='{td}'>{esc(y)}</td>"
+        f"<td style='{td};color:#555'>{esc(c)}</td><td style='{td};font-family:monospace;letter-spacing:1px'>{esc(t)}</td>"
+        f"<td style='{td};color:#777;font-size:12px'>{esc(src)}</td></tr>" for s, y, c, t, src in m["funnel"])
+    stuck = ("<div style='" + h2 + "'>Where people get stuck</div><ul style='margin:0;padding-left:18px'>"
+             + "".join(f"<li>{esc(s)}</li>" for s in m["stuck"]) + "</ul>") if m["stuck"] else ""
+    wins = ("<div style='" + h2 + "'>Wins</div><ul style='margin:0;padding-left:18px'>"
+            + "".join(f"<li>{esc(w)}</li>" for w in m["wins"]) + "</ul>") if m["wins"] else ""
+    clear = (f"<div style='margin-top:18px;padding:10px 12px;background:{COL['OK'][1]};color:{COL['OK'][0]};"
+             f"font-size:14px'><strong>OK</strong> · All clear: {esc(', '.join(m['clear']))}</div>") if m["clear"] else ""
+    foot = "".join(
+        f"<tr><td style='padding:3px 10px 3px 0;vertical-align:top;white-space:nowrap'><strong>{esc(k)}</strong></td>"
+        f"<td style='padding:3px 0'>{'read ' + esc(v['as_of'][11:16]) + ' UTC' if v['ok'] else 'failed: ' + esc(v['error'])}</td></tr>"
+        for k, v in m["sources"].items())
+    links = " · ".join(f"<a href='{esc(u)}' style='color:#1a5fb4'>{esc(k)}</a>" for k, u in config.LINKS.items())
+    return f"""<!doctype html><html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>{esc(m['subject'])}</title></head>
+<body style="margin:0;background:#f2f2f0"><table role="presentation" width="100%" style="border-collapse:collapse"><tr><td align="center">
+<table role="presentation" width="600" style="max-width:600px;width:100%;border-collapse:collapse;background:#fafaf8"><tr><td style="padding:24px 22px;font:{FONT};color:#1f1f1f">
+<div style="font-size:12px;color:#777">Eksplane daily report · covers {esc(_date_label(m['date']))} ({esc(config.TIMEZONE)})</div>
+<div style="margin:8px 0 12px;font-size:18px;font-weight:600;line-height:1.35">{esc(m['headline'])}</div>
+<div>{chips}</div>
+<div style="{h2}">Actions</div>{acts}
+<div style="{h2}">Funnel · yesterday vs the 7 days before</div>
+<table role="presentation" width="100%" style="border-collapse:collapse;font-size:14px">{rows}</table>
+{stuck}{wins}{clear}
+<div style="{h2}">Sources</div>
+<table role="presentation" width="100%" style="border-collapse:collapse;font-size:12px;color:#666">{foot}</table>
+<div style="margin-top:12px;font-size:12px">{links}</div>
+<div style="margin-top:14px;font-size:11px;color:#999">Sent by the daily-report workflow in {esc(config.REPO)}. Alerts for outages, errors and spend arrive separately as they happen.</div>
+</td></tr></table></td></tr></table></body></html>
+"""
+
+
+def text_report(m):
+    out = [m["subject"], "", m["headline"], ""]
+    if m["chips"]:
+        out += ["Since yesterday: " + " · ".join(m["chips"]), ""]
+    out.append("ACTIONS")
+    if not m["actions"]:
+        out.append("  Nothing needs you today.")
+    for i, a in enumerate(m["actions"], 1):
+        out += [f"{i}. [{a['kind'].upper()}] {a['title']}", f"   Evidence: {a['evidence']}", f"   Why: {a['why']}",
+                f"   Do: {a['do']}", f"   {a['link']}", f"   {a['effort']} · {a['who']}"]
+        if a.get("go"):
+            out.append(f"   Claude: go → {a['go']}")
+        out.append("")
+    out += ["", "FUNNEL (yesterday vs the 7 days before)"]
+    w = max((len(s) for s, *_ in m["funnel"]), default=0)
+    for s, y, c, t, src in m["funnel"]:
+        out.append(f"  {s:<{w}}  {y}" + (f"  ({c})" if c else "") + (f"  {t}" if t else "") + f"  [{src}]")
+    if m["stuck"]:
+        out += ["", "WHERE PEOPLE GET STUCK"] + [f"  - {s}" for s in m["stuck"]]
+    if m["wins"]:
+        out += ["", "WINS"] + [f"  - {x}" for x in m["wins"]]
+    if m["clear"]:
+        out += ["", "OK · All clear: " + ", ".join(m["clear"])]
+    out += ["", "SOURCES"] + [f"  {k}: " + (f"read {v['as_of'][11:16]} UTC" if v["ok"] else f"failed: {v['error']}")
+                              for k, v in m["sources"].items()]
+    out += ["", " · ".join(f"{k}: {u}" for k, u in config.LINKS.items())]
+    return "\n".join(out) + "\n"

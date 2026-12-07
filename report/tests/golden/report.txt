@@ -1,0 +1,64 @@
+Eksplane · 3 actions · first tool call from openai-mcp · all healthy
+
+Yesterday assistants made 4 real tool calls (Claude-User 3, openai-mcp 1). Most important: eks could not be read.
+
+Since yesterday: First tool call from openai-mcp
+
+ACTIONS
+1. [WATCH] eks could not be read
+   Evidence: HTTPStatusError: 503 Service Unavailable
+   Why: Its numbers are missing from this report, not zero.
+   Do: Check the eks credentials or API.
+   https://github.com/khalidsaidi/eksplane/actions/workflows/daily-report.yml
+   30 min · Claude, reply go
+   Claude: go → https://github.com/khalidsaidi/eksplane/issues/new?labels=claude-go&title=claude-go%3A%20source-eks&body=Action%20source-eks%20from%20the%202026-12-07%20report.%0A%0AEvidence%3A%20HTTPStatusError%3A%20503%20Service%20Unavailable%0A%0ADo%3A%20Check%20the%20eks%20credentials%20or%20API.
+
+2. [WATCH] 1 dependency update PR waiting
+   Evidence: #31 Update terraform aws to v6
+   Why: Pins drift further behind upstream each week.
+   Do: Review and merge the green ones; test the major bumps.
+   https://github.com/khalidsaidi/eksplane/pulls?q=is%3Apr+is%3Aopen+author%3Aapp%2Frenovate
+   1 h · Claude, reply go
+   Claude: go → https://github.com/khalidsaidi/eksplane/issues/new?labels=claude-go&title=claude-go%3A%20renovate&body=Action%20renovate%20from%20the%202026-12-07%20report.%0A%0AEvidence%3A%20%2331%20Update%20terraform%20aws%20to%20v6%0A%0ADo%3A%20Review%20and%20merge%20the%20green%20ones%3B%20test%20the%20major%20bumps.
+
+3. [WATCH] Registry signing key has no backup
+   Evidence: Secret mcp-registry-signing-key not found in eksplane-prod-fb7c7f.
+   Why: Losing the laptop means re-proving the domain before the next registry publish.
+   Do: Store it: gcloud secrets create mcp-registry-signing-key --data-file=~/.config/eksplane/mcp-registry-ed25519.pem (you run it; never paste the key anywhere).
+   https://console.cloud.google.com/security/secret-manager?project=eksplane-prod-fb7c7f
+   5 min · You
+
+
+FUNNEL (yesterday vs the 7 days before)
+  Seen · referrers (7 d)       chatgpt.com 3, www.google.com 2  [site page views by referring domain]
+  Evaluated · site visitors    9  (vs 0.0/day)  ▁▁▁▁▁▁▁█  [PostHog, cookieless daily uniques]
+  Installed · copied install   2  (vs 0.0/day)  ▁▁▁▁▁▁▁█  [copy events on eksplane.xyz]
+  Installed · connections      5  (vs 0.3/day)  ▁▁▁▁▁▁▃█  [MCP initialize from assistants]
+  Activated · tool calls       4 (Claude-User 3, openai-mcp 1)  (vs 0.3/day)  ▁▁▁▁▁▁▄█  [assistant tool calls]
+  Got value · passed           3  (vs 0.3/day)  ▁▁▁▁▁▁▅█  [calls whose result was usable]
+  Came back · active days      Claude-User 2/7, openai-mcp 1/7  [days in the last 7 with a real tool call, by assistant]
+  Evaluated · GitHub visitors  7  (vs 4.4/day)  ▁▁▁▁▁█▂▂  [GitHub traffic, ~1 day lag]
+  Spread                       1 star · 0 forks · 1 mention  [GitHub; mentions = code search for the domain]
+
+WHERE PEOPLE GET STUCK
+  - check_tfvars: 1 of 2 checks found problems
+  - search_docs: 1 search found nothing
+  - Most failing inputs (7 d): availability_zones 2, route53_zone_id 1
+
+WINS
+  - First real tool call from openai-mcp.
+
+OK · All clear: unattributed: 4 script and 864 crawler calls, CI green, 0 security alerts, server 0.3.0 = latest release, MCP Registry 0.3.0 active, uptime 100% (140 ms), spend ~$0.05/day, 0 new errors (0 unresolved), TLS 85 d, domain 360 d
+
+SOURCES
+  posthog: read 13:31 UTC
+  sentry: read 13:31 UTC
+  gcp: read 13:31 UTC
+  key: read 13:31 UTC
+  github: read 13:31 UTC
+  registry: read 13:31 UTC
+  server: read 13:31 UTC
+  expiry: read 13:31 UTC
+  eks: failed: HTTPStatusError: 503 Service Unavailable
+
+posthog: https://us.posthog.com/project/795804 · sentry: https://sentry.io/issues/ · uptime: https://console.cloud.google.com/monitoring/uptime?project=eksplane-prod-fb7c7f · billing: https://console.cloud.google.com/billing · repo: https://github.com/khalidsaidi/eksplane

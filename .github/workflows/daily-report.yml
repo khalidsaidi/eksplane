@@ -1,0 +1,84 @@
+name: daily-report
+
+# The morning email (docs/daily-report/architecture.md §4). 13:30 UTC = 06:30 MST / 07:30 MDT.
+on:
+  schedule:
+    - cron: "30 13 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Render only, don't send"
+        type: boolean
+        default: true
+      resend:
+        description: "Send even if today's report was already sent"
+        type: boolean
+        default: false
+      date:
+        description: "Report date YYYY-MM-DD (default: yesterday, Edmonton)"
+        type: string
+        default: ""
+
+permissions:
+  contents: write   # push snapshots to the report-data branch
+  id-token: write   # Workload Identity Federation to Google Cloud, no stored keys
+
+concurrency:
+  group: daily-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check out report data
+        run: |
+          if git ls-remote --exit-code --heads origin report-data >/dev/null; then
+            git clone --depth 1 --branch report-data "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" report-data
+          else
+            mkdir report-data && cd report-data && git init -q -b report-data \
+              && git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          fi
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install httpx google-auth requests
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/217897462593/locations/global/workloadIdentityPools/github/providers/eksplane-repo
+          service_account: eksplane-digest@eksplane-prod-fb7c7f.iam.gserviceaccount.com
+      - name: Build and send the report
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          SENTRY_TOKEN: ${{ secrets.SENTRY_TOKEN }}
+          SENTRY_ORG: eksplane
+          GH_READ_TOKEN: ${{ secrets.GH_READ_TOKEN }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+          RESEND: ${{ github.event_name == 'workflow_dispatch' && inputs.resend || false }}
+          REPORT_DATE: ${{ inputs.date }}
+        run: |
+          args="--data report-data"
+          [ "$DRY_RUN" = "true" ] && args="$args --dry-run"
+          [ "$RESEND" = "true" ] && args="$args --resend"
+          [ -n "$REPORT_DATE" ] && args="$args --date $REPORT_DATE"
+          python -m report $args
+      - name: Save the snapshot
+        if: always()
+        run: |
+          cd report-data
+          git config user.name "eksplane-report"
+          git config user.email "eksplane-report@users.noreply.github.com"
+          git add -A snapshots
+          git diff --cached --quiet || git commit -q -m "Report snapshot $(date -u +%F)"
+          git push -q origin report-data
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: report
+          path: out/
+          retention-days: 30
