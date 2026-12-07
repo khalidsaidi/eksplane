@@ -74,8 +74,9 @@ class Builder:
             self.funnel.append(("Activated", "not readable today", "", "", "PostHog and server logs"))
             return
         if ph is None:  # PostHog not configured or failing: counts from the server's own log lines, no outcomes
-            ph = {"calls": [dict(r, ok=None) for r in lg["calls"]], "connects": lg["connects"], "tools": [],
-                  "failing": [], "verdicts": [], "active_days": [], "site": None, "referrers": [],
+            ph = {"calls": lg["calls"], "connects": lg["connects"], "tools": lg.get("tools", []),
+                  "failing": lg.get("failing", []), "verdicts": lg.get("verdicts", []), "active_days": [],
+                  "site": None, "referrers": [],
                   "first_seen": [{"client": c, "first": f} for c, f in lg.get("first_seen_in_window", {}).items()]}
             per_client = {}
             for r in ph["calls"]:
@@ -90,7 +91,7 @@ class Builder:
         for r in ph["calls"]:
             if r["class"] == "assistant":
                 by_day[r["day"]] += r["calls"]
-                ok_by_day[r["day"]] += r["ok"] or 0
+                ok_by_day[r["day"]] += r.get("ok") or 0
                 if r["day"] == self.days[-1]:
                     clients_y[r["client"]] += r["calls"]
             elif r["day"] == self.days[-1]:
@@ -114,11 +115,8 @@ class Builder:
             ("Activated · tool calls", f"{_fmt(y)} ({clients})", compare(y, hist), spark([by_day[d] for d in self.days]),
              f"assistant tool calls ({self.usage_source})"),
         ]
-        if self.usage_source == "PostHog":
-            self.funnel.append(("Got value · passed", _fmt(oky), compare(oky, okh), spark([ok_by_day[d] for d in self.days]),
-                                "calls whose result was usable"))
-        else:
-            self.funnel.append(("Got value", "not measured yet", "", "", "outcomes need the PostHog key"))
+        self.funnel.append(("Got value · passed", _fmt(oky), compare(oky, okh), spark([ok_by_day[d] for d in self.days]),
+                            f"calls whose result was usable ({self.usage_source})"))
         active = {r["client"]: r["days"] for r in ph["active_days"]}
         self.funnel.append(("Came back · active days", ", ".join(f"{c} {d}/7" for c, d in sorted(active.items())) or "0",
                             "", "", "days in the last 7 with a real tool call, by assistant"))

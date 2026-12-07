@@ -266,6 +266,9 @@ class Protocol(unittest.TestCase):
         names = [l for l in lines if l["message"] == "mcp_header_names"]
         self.assertTrue(names and "user-agent" in names[0]["names"])
         self.assertNotIn("claude-code/2.1", stream.getvalue())  # header names only, never values
+        outcome = [l for l in lines if l["message"] == "mcp_outcome"]
+        self.assertEqual(len(outcome), 1)
+        self.assertEqual((outcome[0]["tool"], outcome[0]["class"], outcome[0]["ok"]), ("check_tfvars", "assistant", False))
         self.assertNotIn("secret_marker", stream.getvalue())
         self.assertNotIn("198.51.100.7", stream.getvalue())
         self.assertEqual(hosted.client_name(""), "unknown")

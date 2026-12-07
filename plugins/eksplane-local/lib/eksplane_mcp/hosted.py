@@ -74,8 +74,9 @@ HEADER_NAMES_UNTIL = os.environ.get("EKSPLANE_HEADER_NAMES_UNTIL", "2026-12-14")
 
 
 class Usage:
-    """Per request: one stdout line per initialize or tool call (method, tool, client product), and, when PostHog
-    is configured, one event per JSON-RPC message with a coarse outcome computed from the result. No IP, no inputs."""
+    """Per request: one stdout line per initialize or tool call (method, tool, client product), one mcp_outcome line
+    per tool call with a coarse outcome computed from the result, and, when PostHog is configured, one event per
+    JSON-RPC message. No IP, no inputs."""
 
     def __init__(self, app, stream=None, posthog=None, today=None):
         self.app, self.stream, self.posthog = app, stream, posthog
@@ -109,10 +110,9 @@ class Usage:
         async def replay():
             return messages.pop(0) if messages else await receive()
 
-        if not self.posthog:
-            return await self.app(scope, replay, send)
-
         requests = rpc_messages(body)
+        if not any(r.get("method") == "tools/call" for r in requests) and not self.posthog:
+            return await self.app(scope, replay, send)
         held, response = [], b""
 
         async def capture(message):
@@ -138,6 +138,7 @@ class Usage:
                 await send(held.pop(0))
 
     async def _send_events(self, requests, response, client, kind, headers):
+        """One mcp_outcome log line per tool call (same coarse, input-free outcome) and, if configured, PostHog."""
         replies = {m.get("id"): m for m in rpc_messages(response) if "id" in m}
         proto = headers.get(b"mcp-protocol-version", b"").decode("latin-1")[:20] or None
         for request in requests:
@@ -150,7 +151,9 @@ class Usage:
                 event, tool = "mcp_tool_call", _tool_name(request)
                 props["tool"] = tool
                 props.update(analytics.outcome(tool, replies.get(request.get("id"))))
-            await self.posthog.capture(event, props)
+                self._print({"message": "mcp_outcome", **{k: v for k, v in props.items() if k != "proto"}})
+            if self.posthog:
+                await self.posthog.capture(event, props)
 
 
 class NoStream:
