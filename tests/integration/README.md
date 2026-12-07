@@ -75,8 +75,8 @@ setting, and the platform implementation stays shared.
 | --- | --- |
 | AWS Emulator `1.0.345` | The operator Dockerfile downloads AWS's versioned Debian package. It supplies AWS APIs without an AWS account. Telemetry is disabled. |
 | Terraform `1.9.8` | Runs the existing roots/operators. Provider selections come from the repository's lock files. |
-| Kind `0.27.0`, Kubernetes `1.32.2` | Supply actual Kubernetes scheduling, storage operations, controllers and workloads in a separate Docker daemon. |
-| kubectl `1.32.2`, Helm `3.17.3`, AWS CLI `2.35.0` | Perform the actual Kubernetes, chart and recipe operations. |
+| Kind `0.33.0`, Kubernetes `1.37.0` | Supply actual Kubernetes scheduling, storage operations, controllers and workloads in a separate Docker daemon. |
+| kubectl `1.37.0`, Helm `3.17.3`, AWS CLI `2.35.0` | Perform the actual Kubernetes, chart and recipe operations. |
 | Official CodeBuild local agent | Executes the Terraform-created projects' original buildspecs. The launcher source is pinned in `sources.json`. |
 | Separate Docker build daemon and OCI registry | Build, publish and pull real application images; logical ECR names are translated to the local registry. |
 | AWS Retail Store | Pinned source with UI, catalog, carts, checkout and orders, plus its databases and queues. Only generated fixture configuration and the explicit source-update test are added to its local checkout. |
