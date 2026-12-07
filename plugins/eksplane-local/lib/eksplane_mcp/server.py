@@ -43,6 +43,11 @@ def _result(fn, *args, **kwargs):
         return fn(*args, **kwargs)
     except InputError as exc:
         return {"error": str(exc)}
+    except Exception as exc:  # unexpected: report the stack (no inputs; see analytics.scrub_event), then fail as before
+        from .analytics import report_exception
+
+        report_exception(exc)
+        raise
 
 
 def build_server(local: bool) -> MCPServer:

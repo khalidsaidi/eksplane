@@ -260,11 +260,98 @@ class Protocol(unittest.TestCase):
                                                                  "content": "secret_marker = 1"}}})
             self.assertEqual(called.status_code, 200, called.text)
         lines = [json.loads(line) for line in stream.getvalue().splitlines()]
-        self.assertEqual(lines, [{"severity": "INFO", "message": "mcp_usage", "method": "tools/call",
-                                  "tool": "check_tfvars", "client": "claude-code"}])
+        self.assertEqual([l for l in lines if l["message"] == "mcp_usage"],
+                         [{"severity": "INFO", "message": "mcp_usage", "method": "tools/call",
+                           "tool": "check_tfvars", "client": "claude-code"}])
+        names = [l for l in lines if l["message"] == "mcp_header_names"]
+        self.assertTrue(names and "user-agent" in names[0]["names"])
+        self.assertNotIn("claude-code/2.1", stream.getvalue())  # header names only, never values
         self.assertNotIn("secret_marker", stream.getvalue())
         self.assertNotIn("198.51.100.7", stream.getvalue())
         self.assertEqual(hosted.client_name(""), "unknown")
+
+    def test_hosted_posthog_events_carry_no_inputs(self):
+        import asyncio
+        import io
+        from starlette.testclient import TestClient
+        from eksplane_mcp import analytics, hosted
+
+        sent = []
+
+        async def post(url, payload):
+            sent.append((url, payload))
+
+        posthog = analytics.PostHog("phc_test", host="https://ph.example", post=post)
+        headers = {"accept": "application/json, text/event-stream", "content-type": "application/json",
+                   "user-agent": "openai-mcp/1.0", "x-forwarded-for": "198.51.100.9",
+                   "mcp-protocol-version": "2025-06-18"}
+        with TestClient(hosted.app(server.build_server(False), usage_stream=io.StringIO(), posthog=posthog)) as client:
+            client.post("/mcp", headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+            tfvars = client.post("/mcp", headers=headers, json={
+                "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                "params": {"name": "check_tfvars", "arguments": {
+                    "component": "clusters/network", "content": 'secret_marker_var = "secret_marker_value"'}}})
+            self.assertEqual(tfvars.status_code, 200, tfvars.text)
+            self.assertIn("secret_marker", tfvars.text)  # the caller still gets its full result
+            client.post("/mcp", headers=headers, json={
+                "jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                "params": {"name": "search_docs", "arguments": {"query": "zqxmarker"}}})
+        events = [payload for _, payload in sent]
+        self.assertEqual([e["event"] for e in events], ["mcp_request", "mcp_tool_call", "mcp_tool_call"])
+        everything = json.dumps(sent)
+        self.assertNotIn("secret_marker", everything)
+        self.assertNotIn("zqxmarker", everything)
+        self.assertNotIn("198.51.100.9", everything)
+        for event in events:
+            self.assertEqual(event["distinct_id"], "anon")
+            self.assertFalse(event["properties"]["$process_person_profile"])
+            self.assertEqual(event["properties"]["client"], "openai-mcp")
+            self.assertEqual(event["properties"]["class"], "assistant")
+        check = events[1]["properties"]
+        self.assertEqual((check["tool"], check["ok"], check["component"]), ("check_tfvars", False, "clusters/network"))
+        self.assertGreaterEqual(check["errors"], 1)
+        self.assertEqual(events[2]["properties"]["hit"], "none")
+        self.assertEqual(analytics.traffic_class("GoogleStackdriverMonitoring-UptimeChecks"), "crawler")
+        self.assertEqual(analytics.traffic_class("python-httpx"), "script")
+        self.assertEqual(analytics.traffic_class("Claude-User"), "assistant")
+
+    def test_hosted_sentry_reports_carry_no_inputs(self):
+        import io
+        from unittest import mock
+        import sentry_sdk
+        from sentry_sdk.transport import Transport
+        from starlette.testclient import TestClient
+        from eksplane_mcp import analytics, core, hosted
+
+        envelopes = []
+
+        class Capture(Transport):
+            def capture_envelope(self, envelope):
+                envelopes.append(envelope.serialize())
+
+        def boom(query, limit=5):
+            secret_marker_local = query
+            raise RuntimeError("failed on " + secret_marker_local)
+
+        # Built at run time so the test's own source lines, which Sentry quotes as code context, don't contain them.
+        marker, address = "zq" + "xsecret" + "query", ".".join(["198", "51", "100", "77"])
+        self.assertTrue(analytics.init_sentry("https://key@o0.ingest.sentry.io/1", transport=Capture))
+        try:
+            headers = {"accept": "application/json, text/event-stream", "content-type": "application/json",
+                       "user-agent": "claude-code/2.1", "x-forwarded-for": address}
+            with mock.patch.object(core, "search_docs", boom), \
+                    TestClient(hosted.app(server.build_server(False), usage_stream=io.StringIO())) as client:
+                client.post("/mcp", headers=headers, json={
+                    "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                    "params": {"name": "search_docs", "arguments": {"query": marker}}})
+            sentry_sdk.flush()
+        finally:
+            sentry_sdk.init()  # disable again for the other tests
+        self.assertTrue(envelopes, "the unexpected error reached Sentry")
+        blob = b"".join(envelopes)
+        self.assertIn(b"RuntimeError", blob)
+        self.assertNotIn(marker.encode(), blob)
+        self.assertNotIn(address.encode(), blob)
 
     def test_hosted_get_mcp_is_refused_at_once(self):
         import time
