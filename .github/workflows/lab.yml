@@ -62,23 +62,21 @@ jobs:
           df -h / | tail -1
       - name: Show the failing step
         if: failure()
+        # Raw lab logs are private (see the lab README). Print only error lines,
+        # unhealthy pods and warning events.
         run: |
           logs=$(ls -d .eksplane/lab/*/ | head -1)logs
-          last=$(sudo ls -t "$logs" | grep -vE 'dockerd|aws-emulator|transport-corrections' | head -1)
-          echo "== $last =="
-          sudo grep -nE 'Error|error:|denied|failed|Traceback' "$logs/$last" | tail -30 | cut -c1-600 || true
-          sudo tail -40 "$logs/$last" | cut -c1-600
-          operator=$(sudo ls -t "$logs" | grep -- '-bash.log$' | head -1)
-          echo "== $operator =="
-          sudo grep -nE 'Error|error:|denied|failed|timed out' "$logs/$operator" | tail -20 | cut -c1-700 || true
-          agent=$(sudo ls -t "$logs" | grep -- '-agent.log$' | head -1)
-          echo "== $agent =="
-          sudo tail -120 "$logs/$agent" | grep -v 'Stopping' | tail -40 | cut -c1-400
-          for state in $(sudo ls -t "$logs" | grep -E -- '-(kubectl|docker).log$' | head -24 | tac); do
-            echo "== $state =="
-            sudo grep -viE ' Running +0 | Completed | Normal |password|secret|token|^ *[]"{}[]' "$logs/$state" | tail -25 | cut -c1-900
+          redact='password|secret|token|credential|key'
+          for kind in bash agent; do
+            file=$(sudo ls -t "$logs" | grep -- "-$kind.log$" | head -1)
+            [ -n "$file" ] || continue
+            echo "== $file =="
+            sudo grep -E 'Error|error:|denied|FAILED|timed out' "$logs/$file" | grep -viE "$redact" | tail -15 | cut -c1-500 || true
           done
-          nproc
+          echo "== pods not running =="
+          sudo grep -vE ' Running | Completed ' "$logs/failure-pods.log" 2>/dev/null | cut -c1-200 || true
+          echo "== warning events =="
+          sudo grep ' Warning ' "$logs/failure-events.log" 2>/dev/null | grep -viE "$redact" | tail -40 | cut -c1-500 || true
       - name: Keep the result
         if: always()
         uses: actions/upload-artifact@v7

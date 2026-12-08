@@ -265,27 +265,38 @@ class Lab:
                    not {'dev', 'staging'} & {n['metadata']['name'] for n in json.loads(self.kube('get', 'ns', '-o', 'json'))['items']})
 
     def cluster_state(self):
-        # Best effort: leave the workload state of a failed stage in the logs.
+        # Best effort: leave the workload state of a failed stage in the private logs.
         if not Path(self.env.get('KUBECONFIG', '')).is_file():
             return
-        for arguments in (['get', 'nodes', '-o', 'wide'], ['get', 'pods', '-A', '-o', 'wide'],
-                          ['get', 'events', '-A', '--sort-by=.lastTimestamp']):
+
+        def capture(name, *command):
             try:
-                self.run('kubectl', '--request-timeout=30s', *arguments, check=False, timeout=60)
+                process = subprocess.run([str(item) for item in command], text=True, capture_output=True,
+                                         env=self.env, timeout=60)
             except Exception:
-                pass
+                return ''
+            target = self.logs / f'failure-{name}.log'
+            target.write_text(process.stdout + process.stderr)
+            target.chmod(0o600)
+            return process.stdout
+
+        kubectl = ['kubectl', '--request-timeout=30s']
+        capture('nodes', *kubectl, 'get', 'nodes', '-o', 'wide')
+        capture('pods', *kubectl, 'get', 'pods', '-A', '-o', 'wide')
+        capture('events', *kubectl, 'get', 'events', '-A', '--sort-by=.lastTimestamp')
+        capture('nfs-server', 'docker', 'logs', '--tail', '60', 'eksplane-nfs')
         try:
-            pods = json.loads(self.kube('get', 'pods', '-A', '-o', 'json'))['items']
-            for pod in pods:
-                for container in pod.get('status', {}).get('containerStatuses', []):
-                    if container.get('restartCount', 0) or not container.get('ready') or 'mysql' in container['name']:
-                        for previous in (['--previous'], []):
-                            self.run('kubectl', '--request-timeout=30s', '-n', pod['metadata']['namespace'], 'logs',
-                                     pod['metadata']['name'], '-c', container['name'], '--tail=40', *previous,
-                                     check=False, timeout=60)
-            self.run('docker', 'logs', '--tail', '60', 'eksplane-nfs', check=False, timeout=60)
+            pods = json.loads(subprocess.run([*kubectl, 'get', 'pods', '-A', '-o', 'json'], text=True,
+                                             capture_output=True, env=self.env, timeout=60).stdout)['items']
         except Exception:
-            pass
+            return
+        for pod in pods:
+            namespace, name = pod['metadata']['namespace'], pod['metadata']['name']
+            for container in pod.get('status', {}).get('containerStatuses', []):
+                if container.get('restartCount', 0) or not container.get('ready'):
+                    for label, previous in (('previous', ['--previous']), ('current', [])):
+                        capture(f'{namespace}-{name}-{container["name"]}-{label}', *kubectl, '-n', namespace,
+                                'logs', name, '-c', container['name'], '--tail=60', *previous)
 
     def stage(self, name, fn):
         print(f'\n== {name} ==', flush=True)
