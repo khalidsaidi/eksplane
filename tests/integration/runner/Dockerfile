@@ -1,4 +1,4 @@
-FROM ubuntu:24.04
+FROM ubuntu:26.04
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip docker.io docker-buildx git jq \
     && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.35.0.zip -o /tmp/aws.zip \
