@@ -278,7 +278,7 @@ class Lab:
             pods = json.loads(self.kube('get', 'pods', '-A', '-o', 'json'))['items']
             for pod in pods:
                 for container in pod.get('status', {}).get('containerStatuses', []):
-                    if container.get('restartCount', 0) and not container.get('ready'):
+                    if container.get('restartCount', 0) or not container.get('ready') or 'mysql' in container['name']:
                         for previous in (['--previous'], []):
                             self.run('kubectl', '--request-timeout=30s', '-n', pod['metadata']['namespace'], 'logs',
                                      pod['metadata']['name'], '-c', container['name'], '--tail=40', *previous,
