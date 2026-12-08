@@ -52,7 +52,8 @@ def run(lab):
     primary = current['NodeGroups'][0]['PrimaryEndpoint']
     replica = next(member['ReadEndpoint'] for member in members if member['CurrentRole'] == 'replica')
     lab.check('cache has two members and requested encryption metadata',
-              len(members) == 2 and current['TransitEncryptionEnabled'] and current['AtRestEncryptionEnabled'])
+              len(members) == 2 and current['TransitEncryptionEnabled'] and current['AtRestEncryptionEnabled'],
+              primary=primary, replica=replica)
     lab.check('TLS cache primary accepts a write', redis(lab, primary, 'SET', 'eksplane-marker', 'retained') == 'OK')
     lab.wait('replica readback over TLS', lambda: redis(lab, replica, 'GET', 'eksplane-marker') == 'retained')
     try:
