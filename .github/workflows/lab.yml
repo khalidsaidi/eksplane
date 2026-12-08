@@ -60,6 +60,10 @@ jobs:
           echo "== $last =="
           sudo grep -nE 'Error|error:|denied|failed|Traceback' "$logs/$last" | tail -30 | cut -c1-600 || true
           sudo tail -40 "$logs/$last" | cut -c1-600
+          agent=$(sudo ls -t "$logs" | grep -- '-agent.log$' | head -1)
+          echo "== $agent =="
+          sudo tail -120 "$logs/$agent" | cut -c1-400
+          nproc
       - name: Keep the result
         if: always()
         uses: actions/upload-artifact@v7
