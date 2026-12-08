@@ -169,7 +169,9 @@ the code and results:
 
 - AWS API transport corrects the pinned emulator's all-protocol security-group
   port handling, EC2 placement, EFS mount-target group readback, default ALB-rule
-  tag lookup, load-balancer hostname format and CodeBuild ARN deletion.
+  tag lookup, load-balancer hostname format and CodeBuild ARN deletion. It also
+  keeps role attachments of AWS managed policies that the emulator's catalog
+  omits, such as `AmazonEKSVPCResourceController`.
 - EKS's managed control plane/compute is replaced by Kind. The initial Terraform
   providers use a generated lab credential; the signed-token tests separately
   exercise the real authentication integration.

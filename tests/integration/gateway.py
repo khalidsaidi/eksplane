@@ -21,6 +21,8 @@ def start_gateway(lab):
     tls = ssl.create_default_context(cafile=str(lab.ca))
     group_file = lab.private / 'mount-target-groups.json'
     mount_groups = json.loads(group_file.read_text()) if group_file.exists() else {}
+    policy_file = lab.private / 'managed-policy-attachments.json'
+    managed_policies = json.loads(policy_file.read_text()) if policy_file.exists() else {}
     normalized = []
     lab.started_projects = []
     lock = threading.Lock()
@@ -53,7 +55,7 @@ def start_gateway(lab):
             match = re.search(r'Credential=[^/]+/[^/]+/([^/]+)/([^/]+)/aws4_request', authorization)
             region, service = match.groups() if match else (REGION, '')
             target = self.headers.get('X-Amz-Target', '')
-            fields = urllib.parse.parse_qs(body.decode(errors='replace')) if service in ['ec2', 'elasticloadbalancing'] else {}
+            fields = urllib.parse.parse_qs(body.decode(errors='replace')) if service in ['ec2', 'elasticloadbalancing', 'iam'] else {}
             action = fields.get('Action', [''])[0]
             if action in ['RevokeSecurityGroupIngress', 'RevokeSecurityGroupEgress']:
                 for key, value in list(fields.items()):
@@ -103,6 +105,44 @@ def start_gateway(lab):
                 callback = getattr(lab, 'block_attachment', None)
                 if callback:
                     callback(action, {key: value[0] for key, value in fields.items()})
+            if service == 'iam':
+                # The emulator's catalog omits some AWS managed policies. Attachments of
+                # such a policy to an existing role are kept here and read back unchanged.
+                role, arn = fields.get('RoleName', [''])[0], fields.get('PolicyArn', [''])[0]
+                absent = status == 404 and b'NoSuchEntity' in payload and arn.startswith('arn:aws:iam::aws:policy/')
+                empty = (f'<{action}Response xmlns="https://iam.amazonaws.com/doc/2010-05-08/"><ResponseMetadata>'
+                         f'<RequestId>{uuid.uuid4()}</RequestId></ResponseMetadata></{action}Response>').encode()
+                if action == 'AttachRolePolicy' and absent:
+                    try:
+                        lab.client('iam').get_role(RoleName=role)
+                    except ClientError:
+                        pass
+                    else:
+                        with lock:
+                            if arn not in managed_policies.setdefault(role, []):
+                                managed_policies[role].append(arn)
+                            policy_file.write_text(json.dumps(managed_policies))
+                        payload, status, content_type = empty, 200, 'text/xml'
+                        record('AttachRolePolicy', policy=arn, source='AWS managed policy absent from the emulator catalog')
+                if action == 'DetachRolePolicy' and absent and arn in managed_policies.get(role, []):
+                    with lock:
+                        managed_policies[role].remove(arn)
+                        policy_file.write_text(json.dumps(managed_policies))
+                    payload, status, content_type = empty, 200, 'text/xml'
+                if action == 'DeleteRole' and status == 200:
+                    with lock:
+                        managed_policies.pop(role, None)
+                        policy_file.write_text(json.dumps(managed_policies))
+                if action == 'ListAttachedRolePolicies' and status == 200 and managed_policies.get(role):
+                    xml = ET.fromstring(payload)
+                    attached = xml.find('.//{*}AttachedPolicies')
+                    if attached is not None and (xml.findtext('.//{*}IsTruncated') or 'false') == 'false':
+                        namespace = attached.tag.split('}')[0] + '}' if '}' in attached.tag else ''
+                        for arn in managed_policies[role]:
+                            member = ET.SubElement(attached, namespace + 'member')
+                            ET.SubElement(member, namespace + 'PolicyName').text = arn.rsplit('/', 1)[1]
+                            ET.SubElement(member, namespace + 'PolicyArn').text = arn
+                        payload = ET.tostring(xml)
             if service == 'elasticfilesystem':
                 if self.command == 'POST' and self.path.endswith('/mount-targets') and status < 300:
                     created = json.loads(payload)
