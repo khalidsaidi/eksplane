@@ -26,8 +26,9 @@ def run(lab):
     registry_config.write_text(yaml.safe_dump({'version': 0.1, 'http': {'addr': ':5000'},
         'storage': {'filesystem': {'rootdirectory': '/var/lib/registry'}, 'maintenance': {'readonly': {'enabled': True}}}}))
     lab.run('docker', 'run', '-d', '--name', 'registry-readonly', '--network', 'eksplane-lab',
-             '--mount', f'type=bind,source={registry_config},target=/etc/docker/registry/config.yml,readonly',
-             '--mount', 'type=volume,source=eksplane-registry,target=/var/lib/registry', 'registry:2.8.3')
+             # Registry 3 reads its configuration here; registry 2 read /etc/docker/registry/config.yml.
+             '--mount', f'type=bind,source={registry_config},target=/etc/distribution/config.yml,readonly',
+             '--mount', 'type=volume,source=eksplane-registry,target=/var/lib/registry', 'registry:3.1.3')
     registry_ip = lab.run('docker', 'inspect', '--format', '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}', 'registry-readonly').strip()
     lab.wait('read-only registry is reachable before injecting push failure', lambda:
              requests.get(f'http://{registry_ip}:5000/v2/', timeout=5).status_code == 200)
