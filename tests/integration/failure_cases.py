@@ -59,7 +59,7 @@ def run(lab):
         if fault == 'deploy':
             lab.bases['dev'] = forward(lab, 'dev')
         if fault != 'deploy':
-            response = requests.get(f'http://127.0.0.1:5001/v2/eksplane-lab/ui/manifests/failure-{fault}', timeout=15)
+            response = delivery.manifest('eksplane-lab/ui', f'failure-{fault}')
             expected_status = 200 if fault in ['upload', 'download'] else 404
             lab.check('image publication stops at the expected failure boundary: ' + fault, response.status_code == expected_status)
         for name in ['dev', 'staging']:
