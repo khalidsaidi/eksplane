@@ -1,4 +1,4 @@
-FROM ubuntu:24.04
+FROM ubuntu:26.04
 
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -19,6 +19,8 @@ ARG KUBECTL_VERSION=1.37.3
 ARG AWSCLI_VERSION=2.43.4
 # renovate: datasource=github-releases depName=aws/aws-emulator extractVersion=^v(?<version>.+)$
 ARG EMULATOR_VERSION=1.0.1111
+# renovate: datasource=github-releases depName=astral-sh/uv
+ARG UV_VERSION=0.13.13
 
 RUN curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip" -o /tmp/terraform.zip \
     && unzip /tmp/terraform.zip terraform -d /usr/local/bin \
@@ -32,6 +34,15 @@ RUN curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/te
     && curl -fsSL "https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/aws-emulator_${EMULATOR_VERSION}-1_amd64.deb" -o /tmp/emulator.deb \
     && apt-get update && apt-get install -y /tmp/emulator.deb \
     && rm -rf /tmp/aws /tmp/aws.zip /tmp/terraform.zip /tmp/linux-amd64 /tmp/emulator.deb /var/lib/apt/lists/*
+
+# LocalEmu gets its own Python: its dependency ranges do not resolve on the
+# base image's Python 3.14 (it needs aws-sam-translator >= 1.105 while
+# moto-ext[all] caps it at 1.103 there). Raise this once LocalEmu installs on 3.14.
+ARG LOCALEMU_PYTHON=3.13
+ENV UV_PYTHON_INSTALL_DIR=/opt/uv-python LOCALEMU_PYTHON=${LOCALEMU_PYTHON}
+RUN curl -fsSL "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz" | tar -xz -C /tmp \
+    && install /tmp/uv-x86_64-unknown-linux-gnu/uv /usr/local/bin/uv && rm -rf /tmp/uv-x86_64-unknown-linux-gnu \
+    && uv python install "${LOCALEMU_PYTHON}"
 
 RUN python3 -m venv /opt/lab-python
 ENV PATH="/opt/lab-python/bin:${PATH}"

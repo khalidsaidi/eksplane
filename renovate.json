@@ -103,9 +103,9 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Tool versions in the integration lab image",
+      "description": "Tool versions in the integration lab and runner images",
       "managerFilePatterns": [
-        "/^tests/integration/Dockerfile$/"
+        "/^tests/integration/(runner/)?Dockerfile$/"
       ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: extractVersion=(?<extractVersion>\\S+))?\\nARG \\S+_VERSION=(?<currentValue>\\S+)"
@@ -130,6 +130,17 @@
       ],
       "matchStrings": [
         "(?<depName>public\\.ecr\\.aws/aws-cli/aws-cli):(?<currentValue>[0-9.]+)"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Other container images the integration lab starts",
+      "managerFilePatterns": [
+        "/^tests/integration/.+\\.py$/"
+      ],
+      "matchStrings": [
+        "'(?<depName>registry|docker|redis|haproxy|busybox|coredns/coredns):(?<currentValue>[0-9][0-9A-Za-z.-]*)'"
       ],
       "datasourceTemplate": "docker"
     }

@@ -215,8 +215,9 @@ def projected_exchange(lab):
     source = fetch(lab, 'localemu')
     lab.run('git', '-C', source, 'apply', SOURCE / 'tests/integration/patches/localemu-sts.patch')
     venv = lab.private / 'localemu-venv'
-    lab.run('python', '-m', 'venv', venv)
-    lab.run(venv / 'bin/pip', 'install', '-e', source, timeout=2400)
+    # LocalEmu runs on the Python the lab image pins for it, not the image's own.
+    lab.run('uv', 'venv', '--python', os.environ['LOCALEMU_PYTHON'], venv)
+    lab.run('uv', 'pip', 'install', '--python', venv / 'bin/python', '-e', source, timeout=2400)
     env = dict(lab.env, GATEWAY_LISTEN='0.0.0.0:4566', IAM_ENFORCEMENT='1',
                ROOT_ACCESS_KEYS=lab.env['AWS_ACCESS_KEY_ID'], SERVICES='iam,sts,logs,events',
                REQUESTS_CA_BUNDLE=str(lab.identity_ca), SSL_CERT_FILE=str(lab.identity_ca),
