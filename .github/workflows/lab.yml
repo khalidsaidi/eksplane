@@ -51,6 +51,14 @@ jobs:
               print(f"- FAILED: {name}")
           PY
           df -h / | tail -1
+      - name: Show the failing step
+        if: failure()
+        run: |
+          logs=$(ls -d .eksplane/lab/*/ | head -1)logs
+          last=$(sudo ls -t "$logs" | grep -E -- '-[0-9]{4}-' | head -1)
+          echo "== $last =="
+          sudo grep -nE 'Error|error:|denied|failed|Traceback' "$logs/$last" | tail -30 | cut -c1-600 || true
+          sudo tail -40 "$logs/$last" | cut -c1-600
       - name: Keep the result
         if: always()
         uses: actions/upload-artifact@v7
