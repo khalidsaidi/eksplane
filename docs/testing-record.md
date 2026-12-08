@@ -67,6 +67,52 @@ all **100** verification requests succeeded after convergence. The host was WSL2
 with 15 GiB of memory, below the lab's 24 GiB guideline; the run completed
 without memory failures. No paid AWS resources were provisioned.
 
+### Current tools, current emulator and CI: 8 December 2026
+
+The lab's own tools were then brought current: Terraform 1.17.3, Helm 4.3.3,
+kubectl 1.37.3, AWS CLI 2.43.4 and AWS Emulator 1.0.1111 (from Terraform 1.9.8,
+Helm 3.17.3 and AWS Emulator 1.0.345). The same command ran in three places,
+and each run completed with `complete: true`, all **12 stages passed** and
+**230 recorded assertions passed**:
+
+| Run | Where | Checkout | Emulator |
+| --- | --- | --- | --- |
+| `eksplane-test-20261208004911-8915` | WSL2, 15 GiB | `53a9d3546e12ac8a6271eb73f11c415e67f0239d` | 1.0.345 |
+| `eksplane-test-20261208061431-24791` | WSL2, 15 GiB | `b5d27430101619bfcffd5ddf4ccd6d1b6a205d09` | 1.0.1111 |
+| GitHub Actions run `48017794446` | `ubuntu-latest`, 4 CPUs, Linux 7.0 | `f9e0b92302680c5f09e3bfc4007503f1b462ed49` | 1.0.345 |
+| GitHub Actions run `48017843458` | `ubuntu-latest`, 4 CPUs, Linux 7.0 | `0b1c188963b98b74ac4ca65d6341894e73032788` | 1.0.1111 |
+
+The second local run recorded **242 requests** during the dev rolling replacement
+with **one transient dev 503**, and all **100** verification requests succeeded
+after convergence. No paid AWS resources were provisioned.
+
+The emulator upgrade needed three changes in the lab, none in the platform:
+
+- Current emulator releases validate `AttachRolePolicy` against a catalog that
+  omits `AmazonEKSVPCResourceController`. The transport keeps such attachments
+  and returns them on readback.
+- They derive the cluster's OIDC issuer from the request address. The transport
+  reports it on the regional EKS hostname, as before.
+- They answer caller-identity requests in JSON when asked and name TLS caches
+  under `.localhost`. The identity and cache adapters accept both forms.
+
+Running on GitHub's runner exposed four host differences, also fixed in the lab
+or its workflow rather than the platform:
+
+- NFS-Ganesha 4.3 and 6.5 fail NFS 4.1 attribute reads from Linux 7.0 clients
+  with a remote I/O error, so database volumes never mounted. The lab's NFS
+  server image now uses a current Ganesha.
+- The runner image carries a host AppArmor profile for `/usr/sbin/mysqld` that
+  also confined MySQL inside the lab's pods. The workflow unloads it first.
+- Terraform could reach the DynamoDB lock table before the emulator finished
+  creating it. The lab now waits for the table.
+- The catalog price readback could run before MySQL accepted connections. It
+  now retries and uses TCP.
+
+The `Integration lab` workflow repeats this run on every pull request that
+changes `aws/terraform/**` or `tests/integration/**`, including dependency
+updates to the lab's pins.
+
 ## November 2026 development campaigns
 
 This records the local testing performed during development in November 2026, reconstructed from the retained results on 6 December 2026. It covers the earlier component and application checks, the connected rehearsal, the follow-up tests using upstream AWS components, the isolated cold installation, and the final four-platform comparison. The comparison was only the last part of the work.

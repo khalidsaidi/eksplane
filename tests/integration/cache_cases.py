@@ -12,7 +12,10 @@ class RedisError(Exception):
 
 def redis(lab, endpoint, *args):
     host = endpoint['Address']
-    address = '127.0.0.1' if host == '0.0.0.0' else host
+    # Current emulator releases name TLS caches under .localhost, which is loopback
+    # by definition but is not resolved by every libc. Their certificate covers the
+    # loopback address, not that name.
+    address = '127.0.0.1' if host == '0.0.0.0' or host.endswith('.localhost') else host
     tls = ssl.create_default_context(cafile=str(lab.ca))
     with socket.create_connection((address, endpoint['Port']), timeout=10) as raw:
         with tls.wrap_socket(raw, server_hostname=address) as connection:
@@ -52,7 +55,8 @@ def run(lab):
     primary = current['NodeGroups'][0]['PrimaryEndpoint']
     replica = next(member['ReadEndpoint'] for member in members if member['CurrentRole'] == 'replica')
     lab.check('cache has two members and requested encryption metadata',
-              len(members) == 2 and current['TransitEncryptionEnabled'] and current['AtRestEncryptionEnabled'])
+              len(members) == 2 and current['TransitEncryptionEnabled'] and current['AtRestEncryptionEnabled'],
+              primary=primary, replica=replica)
     lab.check('TLS cache primary accepts a write', redis(lab, primary, 'SET', 'eksplane-marker', 'retained') == 'OK')
     lab.wait('replica readback over TLS', lambda: redis(lab, replica, 'GET', 'eksplane-marker') == 'retained')
     try:
