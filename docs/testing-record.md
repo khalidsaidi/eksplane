@@ -113,6 +113,21 @@ The `Integration lab` workflow repeats this run on every pull request that
 changes `aws/terraform/**` or `tests/integration/**`, including dependency
 updates to the lab's pins.
 
+### Ubuntu 26.04 lab image: 8 December 2026
+
+CI run `48112852160` passed all **12** stages and **230** assertions with the
+lab and runner images on Ubuntu 26.04 (commit `526d4db` after merge).
+
+- The first attempts on Ubuntu 26.04 failed twice in the identity stage. Ubuntu
+  26.04 ships Python 3.14, where LocalEmu 1.4.0 cannot install: it requires
+  `aws-sam-translator` 1.105 or later while `moto-ext[all]` caps it at 1.103.
+  The lab now installs LocalEmu on its own pinned Python 3.13.
+- The NFS server image moved from Debian unstable to Debian testing
+  (NFS-Ganesha 15.7), because unstable's package index was not installable
+  that day.
+- The runner image moved to AWS CLI 2.43.4 and Helm 4.3.3. Renovate now tracks
+  those pins and the other container images the lab starts.
+
 ## November 2026 development campaigns
 
 This records the local testing performed during development in November 2026, reconstructed from the retained results on 6 December 2026. It covers the earlier component and application checks, the connected rehearsal, the follow-up tests using upstream AWS components, the isolated cold installation, and the final four-platform comparison. The comparison was only the last part of the work.
