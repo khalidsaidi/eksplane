@@ -75,7 +75,7 @@ def dns(lab):
                                        '.:53 {\n bind 127.0.0.1\n forward . ' + ' '.join(upstream) + '\n}\n')
     lab.run('docker', 'run', '-d', '--name', 'eksplane-dns', '--network=host',
             '--mount', f'type=bind,source={directory},target=/config,readonly',
-            'coredns/coredns:1.12.0', '-conf', '/config/Corefile')
+            'coredns/coredns:1.15.0', '-conf', '/config/Corefile')
     lab.wait('authoritative local DNS', lambda: dns_query('dev.eksplane.test')[1] == 1)
     flags, answers = dns_query('dev.eksplane.test')
     bad_flags, _ = dns_query('missing.eksplane.test')
