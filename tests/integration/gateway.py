@@ -143,6 +143,14 @@ def start_gateway(lab):
                             ET.SubElement(member, namespace + 'PolicyName').text = arn.rsplit('/', 1)[1]
                             ET.SubElement(member, namespace + 'PolicyArn').text = arn
                         payload = ET.tostring(xml)
+            if service == 'eks' and status == 200 and b'"issuer"' in payload:
+                # Current emulator releases derive the cluster's OIDC issuer from the
+                # request address; EKS always reports its regional OIDC hostname.
+                canonical = f'"issuer":"https://oidc.eks.{REGION}.amazonaws.com/id/'.encode()
+                corrected = re.sub(rb'"issuer"\s*:\s*"https?://[^/"]+/id/', canonical, payload)
+                if corrected != payload:
+                    payload = corrected
+                    record('DescribeCluster', normalization='request-address OIDC issuer to regional EKS hostname')
             if service == 'elasticfilesystem':
                 if self.command == 'POST' and self.path.endswith('/mount-targets') and status < 300:
                     created = json.loads(payload)

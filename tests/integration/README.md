@@ -171,7 +171,8 @@ the code and results:
   port handling, EC2 placement, EFS mount-target group readback, default ALB-rule
   tag lookup, load-balancer hostname format and CodeBuild ARN deletion. It also
   keeps role attachments of AWS managed policies that the emulator's catalog
-  omits, such as `AmazonEKSVPCResourceController`.
+  omits, such as `AmazonEKSVPCResourceController`, and reports the cluster's
+  OIDC issuer on the regional EKS hostname.
 - EKS's managed control plane/compute is replaced by Kind. The initial Terraform
   providers use a generated lab credential; the signed-token tests separately
   exercise the real authentication integration.
