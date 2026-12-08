@@ -1,6 +1,6 @@
 FROM ubuntu:26.04
 # renovate: datasource=github-tags depName=aws/aws-cli
-ARG AWSCLI_VERSION=2.43.4
+ARG AWSCLI_VERSION=2.43.5
 # renovate: datasource=github-releases depName=helm/helm extractVersion=^v(?<version>.+)$
 ARG HELM_VERSION=4.3.3
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip docker.io docker-buildx git jq \
