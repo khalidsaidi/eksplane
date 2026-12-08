@@ -63,9 +63,9 @@ jobs:
           agent=$(sudo ls -t "$logs" | grep -- '-agent.log$' | head -1)
           echo "== $agent =="
           sudo tail -120 "$logs/$agent" | grep -v 'Stopping' | tail -40 | cut -c1-400
-          for state in $(sudo ls -t "$logs" | grep -- '-kubectl.log$' | head -3 | tac); do
+          for state in $(sudo ls -t "$logs" | grep -- '-kubectl.log$' | head -12 | tac); do
             echo "== $state =="
-            sudo grep -vE ' Running +0 | Completed ' "$logs/$state" | tail -60 | cut -c1-300
+            sudo grep -viE ' Running +0 | Completed | Normal |password|secret|token' "$logs/$state" | tail -25 | cut -c1-300
           done
           nproc
       - name: Keep the result

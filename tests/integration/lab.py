@@ -274,6 +274,16 @@ class Lab:
                 self.run('kubectl', '--request-timeout=30s', *arguments, check=False, timeout=60)
             except Exception:
                 pass
+        try:
+            pods = json.loads(self.kube('get', 'pods', '-A', '-o', 'json'))['items']
+            for pod in pods:
+                for container in pod.get('status', {}).get('containerStatuses', []):
+                    if container.get('restartCount', 0) and not container.get('ready'):
+                        self.run('kubectl', '--request-timeout=30s', '-n', pod['metadata']['namespace'], 'logs',
+                                 pod['metadata']['name'], '-c', container['name'], '--previous', '--tail=40',
+                                 check=False, timeout=60)
+        except Exception:
+            pass
 
     def stage(self, name, fn):
         print(f'\n== {name} ==', flush=True)
