@@ -43,7 +43,7 @@ class Delivery:
                 'registry:2.8.3')
         lab.run('docker', 'run', '-d', '--privileged', '--name', 'eksplane-builder', '--network', 'eksplane-lab',
                 '-e', 'DOCKER_TLS_CERTDIR=', '--mount', 'type=volume,source=eksplane-builder,target=/var/lib/docker',
-                'docker:28.4.0-dind', '--insecure-registry=registry:5000', '--insecure-registry=registry-readonly:5000')
+                'docker:29.10.1-dind', '--insecure-registry=registry:5000', '--insecure-registry=registry-readonly:5000')
         lab.wait('separate empty application builder', lambda:
                  lab.run('docker', 'exec', 'eksplane-builder', 'docker', 'info', check=False).returncode == 0)
         images = lab.run('docker', 'exec', 'eksplane-builder', 'docker', 'image', 'ls', '-q').strip()
