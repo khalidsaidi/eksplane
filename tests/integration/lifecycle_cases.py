@@ -91,7 +91,7 @@ def run(lab):
     deploy(lab, environment, values)
     lab.check('explicit release loads rotated values and retains data', execute('printenv', 'APP_MODE') == 'second' and
               execute('printenv', 'PASSWORD') == second_secret and execute('cat', '/data/marker') == 'retained')
-    failed = dict(values, migration={'enabled': True, 'image': 'busybox:1.37.0', 'command': ['sh', '-ec'],
+    failed = dict(values, migration={'enabled': True, 'image': 'busybox:1.38.0', 'command': ['sh', '-ec'],
                                      'args': ['echo migration-side-effect >/data/migration; exit 17'],
                                      'volumes': [{'name': 'data', 'persistentVolumeClaim': {'claimName': 'data'}}],
                                      'volumeMounts': [{'name': 'data', 'mountPath': '/data'}]})
