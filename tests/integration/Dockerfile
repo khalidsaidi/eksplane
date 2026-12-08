@@ -18,7 +18,7 @@ ARG KUBECTL_VERSION=1.37.3
 # renovate: datasource=github-tags depName=aws/aws-cli
 ARG AWSCLI_VERSION=2.43.4
 # renovate: datasource=github-releases depName=aws/aws-emulator extractVersion=^v(?<version>.+)$
-ARG EMULATOR_VERSION=1.0.1111
+ARG EMULATOR_VERSION=1.0.345
 
 RUN curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip" -o /tmp/terraform.zip \
     && unzip /tmp/terraform.zip terraform -d /usr/local/bin \
