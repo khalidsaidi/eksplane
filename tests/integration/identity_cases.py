@@ -86,7 +86,8 @@ def issuer_and_sts(lab):
                     response = error
                 payload, status = response.read(), response.status
                 content_type = response.headers.get('Content-Type', 'text/xml')
-                if status == 200 and 'application/json' in self.headers.get('Accept', ''):
+                # Emulator releases that already answer in JSON need no conversion.
+                if status == 200 and 'application/json' in self.headers.get('Accept', '') and payload.lstrip().startswith(b'<'):
                     root = ET.fromstring(payload)
                     result = root.find('{*}GetCallerIdentityResult')
                     if result is None:
