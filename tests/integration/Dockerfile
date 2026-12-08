@@ -7,12 +7,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     nfs-common util-linux xz-utils make gcc libc6-dev \
     && rm -rf /var/lib/apt/lists/*
 
-ARG TERRAFORM_VERSION=1.9.8
-ARG HELM_VERSION=3.17.3
+# renovate: datasource=github-releases depName=hashicorp/terraform extractVersion=^v(?<version>.+)$
+ARG TERRAFORM_VERSION=1.17.3
+# renovate: datasource=github-releases depName=helm/helm extractVersion=^v(?<version>.+)$
+ARG HELM_VERSION=4.3.3
+# renovate: datasource=github-releases depName=kubernetes-sigs/kind extractVersion=^v(?<version>.+)$
 ARG KIND_VERSION=0.33.0
-ARG KUBECTL_VERSION=1.37.0
-ARG AWSCLI_VERSION=2.35.0
-ARG EMULATOR_VERSION=1.0.345
+# renovate: datasource=github-releases depName=kubernetes/kubernetes extractVersion=^v(?<version>.+)$
+ARG KUBECTL_VERSION=1.37.3
+# renovate: datasource=github-tags depName=aws/aws-cli
+ARG AWSCLI_VERSION=2.43.4
+# renovate: datasource=github-releases depName=aws/aws-emulator extractVersion=^v(?<version>.+)$
+ARG EMULATOR_VERSION=1.0.1111
 
 RUN curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip" -o /tmp/terraform.zip \
     && unzip /tmp/terraform.zip terraform -d /usr/local/bin \
