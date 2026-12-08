@@ -43,7 +43,7 @@ class Delivery:
                 'registry:2.8.3')
         lab.run('docker', 'run', '-d', '--privileged', '--name', 'eksplane-builder', '--network', 'eksplane-lab',
                 '-e', 'DOCKER_TLS_CERTDIR=', '--mount', 'type=volume,source=eksplane-builder,target=/var/lib/docker',
-                'docker:28.4.0-dind', '--insecure-registry=registry:5000', '--insecure-registry=registry-readonly:5000')
+                'docker:29.10.1-dind', '--insecure-registry=registry:5000', '--insecure-registry=registry-readonly:5000')
         lab.wait('separate empty application builder', lambda:
                  lab.run('docker', 'exec', 'eksplane-builder', 'docker', 'info', check=False).returncode == 0)
         images = lab.run('docker', 'exec', 'eksplane-builder', 'docker', 'image', 'ls', '-q').strip()
@@ -207,7 +207,7 @@ class Delivery:
             record['status'] = 'passed'
         except Exception as error:
             record.update(status='failed', error=str(error), error_type=type(error).__name__)
-            if hasattr(error, 'response'):
+            if isinstance(getattr(error, 'response', None), dict):
                 record['error_code'] = error.response.get('Error', {}).get('Code')
             if not expected_failure:
                 raise
@@ -222,7 +222,10 @@ class Delivery:
 
     def digest(self, repository, tag):
         response = requests.get(f'http://127.0.0.1:5001/v2/{repository}/manifests/{tag}',
-            headers={'Accept': 'application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json'}, timeout=15)
+            headers={'Accept': ', '.join([
+                # Docker 29 pushes an image index; earlier releases push a single manifest.
+                'application/vnd.oci.image.index.v1+json', 'application/vnd.docker.distribution.manifest.list.v2+json',
+                'application/vnd.oci.image.manifest.v1+json', 'application/vnd.docker.distribution.manifest.v2+json'])}, timeout=15)
         response.raise_for_status()
         digest = response.headers['Docker-Content-Digest']
         if not re.fullmatch(r'sha256:[0-9a-f]{64}', digest):
