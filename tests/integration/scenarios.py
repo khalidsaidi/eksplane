@@ -80,7 +80,7 @@ def configuration_plans(lab, roots):
         for index, example in enumerate(sorted(root.glob('config/**/*.tfvars.example'))):
             values = parse(example)
             if values.get('eks_version') == 'REPLACE_WITH_SUPPORTED_EKS_VERSION':
-                values['eks_version'] = '1.32'
+                values['eks_version'] = '1.37'
             body = '\n'.join(key + ' = ' + json.dumps(value) for key, value in values.items())
             runs.append(f'run "example_{index}" {{\n command = plan\n variables {{\n{body}\n }}\n}}\n')
             inventory.append(str(example.relative_to(lab.repo)))

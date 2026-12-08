@@ -239,7 +239,7 @@ class Lab:
                 'containerdConfigPatches': ['[plugins."io.containerd.grpc.v1.cri".registry]\n  config_path = "/etc/containerd/certs.d"']}
         (self.private / 'kind.yaml').write_text(yaml.safe_dump(kind))
         self.run('kind', 'create', 'cluster', '--name', 'eksplane-lab', '--config', self.private / 'kind.yaml',
-                 '--image', 'kindest/node:v1.32.2', '--kubeconfig', self.env['KUBECONFIG'], '--wait', '180s', '--retain',
+                 '--image', 'kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5', '--kubeconfig', self.env['KUBECONFIG'], '--wait', '180s', '--retain',
                  env=dict(self.env, KIND_EXPERIMENTAL_DOCKER_NETWORK='eksplane-lab'))
         self.kube('wait', '--for=condition=Ready', 'nodes', '--all', '--timeout=180s')
         self.kube('-n', 'kube-system', 'rollout', 'status', 'deployment/coredns', '--timeout=180s')

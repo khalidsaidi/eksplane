@@ -213,7 +213,7 @@ def install(lab):
                            bastion_key_name='eksplane-lab-bastion', bastion_ssh_cidrs=[],
                            domain_name='vpn.eksplane.test', route53_zone_id=lab.zone)
         if component == 'eks':
-            updates = dict(eks_version='1.32', node_group_desired_capacity=2,
+            updates = dict(eks_version='1.37', node_group_desired_capacity=2,
                            node_group_min_capacity=2, node_group_max_capacity=3)
         if component == 'eks_addons':
             updates = {'fluentbit_persistence': {'size': '1Gi', 'storage_class_name': 'efs-sc'}}

@@ -48,6 +48,25 @@ Raw results, source hashes, delivery records and command logs remain private und
 `.eksplane/lab/eksplane-test-20261207132750-26542/`. A new clone produces its own run
 records and does not require this archive.
 
+### Kubernetes 1.37 run
+
+The examples set `eks_version = "1.37"`, so the lab's pins moved from Kind 0.27.0
+and Kubernetes 1.32.2 to Kind 0.33.0 and Kubernetes 1.37.0 and the same command
+ran again later on 7 December 2026, this time from the working checkout rather
+than an independent clone.
+
+The tested checkout was `64debf59bdcd04f6f8e940f37d2440b7689a6970`. The run
+`eksplane-test-20261207224822-104` completed with `complete: true`, all
+**12 stages passed**, and **230 recorded assertions passed**. Every node reported
+kubelet `v1.37.0`. This run also covers AWS provider 6, Helm provider 3,
+Kubernetes provider 3 and the current add-on charts, including AWS Load Balancer
+Controller chart 3.7.1.
+
+During the dev rolling replacement, **232 requests** had no transient errors, and
+all **100** verification requests succeeded after convergence. The host was WSL2
+with 15 GiB of memory, below the lab's 24 GiB guideline; the run completed
+without memory failures. No paid AWS resources were provisioned.
+
 ## November 2026 development campaigns
 
 This records the local testing performed during development in November 2026, reconstructed from the retained results on 6 December 2026. It covers the earlier component and application checks, the connected rehearsal, the follow-up tests using upstream AWS components, the isolated cold installation, and the final four-platform comparison. The comparison was only the last part of the work.
