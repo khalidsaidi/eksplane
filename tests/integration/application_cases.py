@@ -88,9 +88,11 @@ def shopping(lab, environment_name, base):
     after = lab.wait('persisted purchase in ' + environment_name, lambda:
                      (current if len(current := orders(lab, environment_name)) == len(before) + 1 else None))
     new = set(after) - set(before)
-    price = lab.kube('-n', environment_name, 'exec', 'catalog-mysql-0', '--', 'sh', '-ec',
+    # The database can still be opening its socket on a slow host; the read is repeatable.
+    price = lab.wait('catalog price readback in ' + environment_name, lambda: lab.kube(
+        '-n', environment_name, 'exec', 'catalog-mysql-0', '--', 'sh', '-ec',
         'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE" -N -e "$1"',
-        'sh', f"SELECT price FROM products WHERE id='{PRODUCT}';").strip()
+        'sh', f"SELECT price FROM products WHERE id='{PRODUCT}';").strip())
     lab.check('purchase matches catalog and persists: ' + environment_name,
               len(new) == 1 and after[next(iter(new))] == int(price), subtotal=after[next(iter(new))])
     return after
