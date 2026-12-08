@@ -145,7 +145,7 @@ def run(lab):
             'spec': {'ingressClassName': 'alb', 'rules': [{'host': f'api.{name}.eksplane.test', 'http': {'paths': [
                 {'path': '/catalog', 'pathType': 'Prefix', 'backend': {'service': {'name': 'catalog', 'port': {'number': 80}}}}]}}]}})
     lab.run('docker', 'run', '-d', '--name', 'eksplane-lab-proxy', '--network=host', '--user=0:0',
-             '--mount', f'type=bind,source={directory},target=/config', 'haproxy:3.0.11', 'haproxy', '-W', '-db', '-f', '/config/haproxy.cfg')
+             '--mount', f'type=bind,source={directory},target=/config', 'haproxy:3.5.0', 'haproxy', '-W', '-db', '-f', '/config/haproxy.cfg')
     lab.start('traffic-adapter', 'python', SOURCE / 'tests/integration/traffic_adapter.py', env=dict(lab.env,
         EKSPLANE_LAB_WORK=str(WORK), EKSPLANE_ELB_ENDPOINT=f'http://{GATEWAY}:9298', EKSPLANE_CLUSTER_NAME=lab.eks['eks_cluster_id']))
     verify(lab)
