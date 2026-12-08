@@ -58,7 +58,8 @@ def reconcile():
     routes.sort(key=lambda x: (x["host"], x["priority"]))
     if len({(r["host"], tuple(r["patterns"])) for r in routes}) != len(routes):
         raise ValueError("Ambiguous generated ALB routes")
-    lines = ["global", "  log stdout format raw local0", "  master-worker",
+    # The proxy starts with -W; HAProxy 3.5 removed the master-worker keyword.
+    lines = ["global", "  log stdout format raw local0",
              "  stats socket /config/admin.sock mode 600 level admin expose-fd listeners",
              "defaults", "  mode http", "  log global", "  option httplog",
              "  option redispatch 1", "  retries 2",
