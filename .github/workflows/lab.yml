@@ -60,6 +60,9 @@ jobs:
           echo "== $last =="
           sudo grep -nE 'Error|error:|denied|failed|Traceback' "$logs/$last" | tail -30 | cut -c1-600 || true
           sudo tail -40 "$logs/$last" | cut -c1-600
+          operator=$(sudo ls -t "$logs" | grep -- '-bash.log$' | head -1)
+          echo "== $operator =="
+          sudo grep -nE 'Error|error:|denied|failed|timed out' "$logs/$operator" | tail -20 | cut -c1-700 || true
           agent=$(sudo ls -t "$logs" | grep -- '-agent.log$' | head -1)
           echo "== $agent =="
           sudo tail -120 "$logs/$agent" | grep -v 'Stopping' | tail -40 | cut -c1-400
