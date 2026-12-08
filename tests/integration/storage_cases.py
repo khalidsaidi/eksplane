@@ -8,7 +8,7 @@ import time
 
 
 def pod(name, namespace, node, claim, redis=False):
-    container = {'name': 'probe', 'image': 'redis:8.12.1' if redis else 'busybox:1.38.0',
+    container = {'name': 'probe', 'image': 'redis:8.12.2' if redis else 'busybox:1.38.0',
                  'command': ['redis-server', '--appendonly', 'yes', '--dir', '/data'] if redis else ['sleep', '86400'],
                  'volumeMounts': [{'name': 'data', 'mountPath': '/data'}]}
     return {'apiVersion': 'v1', 'kind': 'Pod', 'metadata': {'name': name, 'namespace': namespace},
