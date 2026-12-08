@@ -243,7 +243,7 @@ def projected_exchange(lab):
     lab.apply({'apiVersion': 'v1', 'kind': 'Pod', 'metadata': {'name': 'identity-probe', 'namespace': 'logs',
                'labels': {'eksplane.test/identity': 'true'}},
         'spec': {'serviceAccountName': 'fluent-bit', 'containers': [{
-            'name': 'probe', 'image': 'public.ecr.aws/aws-cli/aws-cli:2.35.0', 'command': ['sh', '-c', 'sleep 86400'],
+            'name': 'probe', 'image': 'public.ecr.aws/aws-cli/aws-cli:2.43.4', 'command': ['sh', '-c', 'sleep 86400'],
             'env': [{'name': 'AWS_ENDPOINT_URL', 'value': f'http://{GATEWAY}:4566'},
                     {'name': 'AWS_REGION', 'value': REGION}, {'name': 'AWS_EC2_METADATA_DISABLED', 'value': 'true'},
                     {'name': 'AWS_SHARED_CREDENTIALS_FILE', 'value': '/dev/null'}, {'name': 'AWS_CONFIG_FILE', 'value': '/dev/null'}]}]}})

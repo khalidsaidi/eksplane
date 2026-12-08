@@ -1,0 +1,85 @@
+name: Integration lab
+
+# Runs the full lab whenever the platform or the lab itself changes, so that
+# dependency updates to either are proven before they merge.
+on:
+  pull_request:
+    paths:
+      - "aws/terraform/**"
+      - "tests/integration/**"
+      - ".github/workflows/lab.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h / | tail -1
+          free -g | sed -n 2p
+          nproc
+      - name: Prepare the Docker host
+        run: |
+          sudo sysctl -w fs.inotify.max_user_instances=8192 fs.inotify.max_user_watches=1048576 net.ipv4.ip_forward=1
+          sudo modprobe -a nfs nfsv4 || { sudo apt-get update && sudo apt-get install -y "linux-modules-extra-$(uname -r)" nfs-common && sudo modprobe -a nfs nfsv4; }
+          sudo modprobe -a ipt_REJECT ip6t_REJECT nf_reject_ipv4 nf_reject_ipv6 xt_statistic xt_recent loop
+          grep -w nfs4 /proc/filesystems
+          # The runner image ships MySQL with an AppArmor profile attached by path. The
+          # lab's Kubernetes pods are unconfined, so that host profile would also confine
+          # the application's own mysqld: no socket, unreadable files, unstoppable pods.
+          if [ -f /etc/apparmor.d/usr.sbin.mysqld ]; then
+            sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mysqld
+            sudo ln -sf /etc/apparmor.d/usr.sbin.mysqld /etc/apparmor.d/disable/
+          fi
+          sudo aa-status 2>/dev/null | grep -ciE 'mysqld' || true
+      - name: Run every lab stage
+        run: bash tests/integration/run.sh all
+      - name: Summarize
+        if: always()
+        run: |
+          result=$(ls -d .eksplane/lab/*/ | head -1)result.json
+          python3 - "$result" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          data = json.load(open(sys.argv[1]))
+          for stage in data["stages"]:
+              print(f"- {stage['name']}: {stage['status']}")
+          failed = [a["name"] for a in data["assertions"] if not a["passed"]]
+          print(f"\n{len(data['assertions'])} assertions, {len(failed)} failed")
+          for name in failed:
+              print(f"- FAILED: {name}")
+          PY
+          df -h / | tail -1
+      - name: Show the failing step
+        if: failure()
+        # Raw lab logs are private (see the lab README). Print only error lines,
+        # unhealthy pods and warning events.
+        run: |
+          logs=$(ls -d .eksplane/lab/*/ | head -1)logs
+          redact='password|secret|token|credential|key'
+          for kind in bash agent; do
+            file=$(sudo ls -t "$logs" | grep -- "-$kind.log$" | head -1)
+            [ -n "$file" ] || continue
+            echo "== $file =="
+            sudo grep -E 'Error|error:|denied|FAILED|timed out' "$logs/$file" | grep -viE "$redact" | tail -15 | cut -c1-500 || true
+          done
+          echo "== pods not running =="
+          sudo grep -vE ' Running | Completed ' "$logs/failure-pods.log" 2>/dev/null | cut -c1-200 || true
+          echo "== warning events =="
+          sudo grep ' Warning ' "$logs/failure-events.log" 2>/dev/null | grep -viE "$redact" | tail -40 | cut -c1-500 || true
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lab-result
+          path: .eksplane/lab/*/result.json

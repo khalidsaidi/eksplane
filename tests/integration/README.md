@@ -34,6 +34,10 @@ Balancer Controller. A missing or failing subsystem fails the suite.
   `sudo sysctl -w fs.inotify.max_user_instances=8192 fs.inotify.max_user_watches=1048576`.
   Keep larger existing limits. The runner checks these values before setup;
   otherwise Fluent Bit can fail with `Too many open files` despite available RAM.
+- No host AppArmor profile attached to `/usr/sbin/mysqld`. Ubuntu installs one
+  with MySQL, and it also confines the application's MySQL inside the lab's
+  pods: no socket, unreadable files and pods that cannot be stopped. Unload it
+  first: `sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mysqld`.
 
 No AWS account, production AWS credentials, existing Kubernetes cluster,
 preinstalled Terraform/Helm/kubectl, or files from another developer's home
@@ -71,12 +75,14 @@ setting, and the platform implementation stays shared.
 
 ## What is installed, and why
 
+The exact versions are the pins in the operator [Dockerfile](Dockerfile), `requirements.txt`, `sources.json` and the Kind node image in `lab.py`. Renovate proposes updates to them, and the lab runs on each proposal before it merges.
+
 | Dependency | Installation and role |
 | --- | --- |
-| AWS Emulator `1.0.345` | The operator Dockerfile downloads AWS's versioned Debian package. It supplies AWS APIs without an AWS account. Telemetry is disabled. |
-| Terraform `1.9.8` | Runs the existing roots/operators. Provider selections come from the repository's lock files. |
-| Kind `0.33.0`, Kubernetes `1.37.0` | Supply actual Kubernetes scheduling, storage operations, controllers and workloads in a separate Docker daemon. |
-| kubectl `1.37.0`, Helm `3.17.3`, AWS CLI `2.35.0` | Perform the actual Kubernetes, chart and recipe operations. |
+| AWS Emulator | The operator Dockerfile downloads AWS's versioned Debian package. It supplies AWS APIs without an AWS account. Telemetry is disabled. |
+| Terraform | Runs the existing roots/operators. Provider selections come from the repository's lock files. |
+| Kind, Kubernetes | Supply actual Kubernetes scheduling, storage operations, controllers and workloads in a separate Docker daemon. |
+| kubectl, Helm, AWS CLI | Perform the actual Kubernetes, chart and recipe operations. |
 | Official CodeBuild local agent | Executes the Terraform-created projects' original buildspecs. The launcher source is pinned in `sources.json`. |
 | Separate Docker build daemon and OCI registry | Build, publish and pull real application images; logical ECR names are translated to the local registry. |
 | AWS Retail Store | Pinned source with UI, catalog, carts, checkout and orders, plus its databases and queues. Only generated fixture configuration and the explicit source-update test are added to its local checkout. |
@@ -213,7 +219,9 @@ Each invocation prints its run name and writes results under
 - `result.json`: selected suite, stage status and assertions. `complete` becomes
   true only after every required selected stage succeeds; a failure exits nonzero.
 - `source.json`: hashes identifying the tested source snapshot.
-- `logs/`: command output and focused delivery/transport records.
+- `logs/`: command output and focused delivery/transport records. When a stage
+  fails, `failure-*.log` holds the node, pod and event state and the logs of
+  containers that were not ready.
 - `container-name`: the exact owned container name for inspection or cleanup.
 
 Raw output is private test material and stays Git-ignored. Do not publish a raw
