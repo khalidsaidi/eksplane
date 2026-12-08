@@ -40,7 +40,7 @@ class Delivery:
         lab = self.lab
         lab.run('docker', 'run', '-d', '--name', 'registry', '--network', 'eksplane-lab',
                 '-p', '127.0.0.1:5001:5000', '--mount', 'type=volume,source=eksplane-registry,target=/var/lib/registry',
-                'registry:2.8.3')
+                'registry:3.1.3')
         lab.run('docker', 'run', '-d', '--privileged', '--name', 'eksplane-builder', '--network', 'eksplane-lab',
                 '-e', 'DOCKER_TLS_CERTDIR=', '--mount', 'type=volume,source=eksplane-builder,target=/var/lib/docker',
                 'docker:28.4.0-dind', '--insecure-registry=registry:5000', '--insecure-registry=registry-readonly:5000')
