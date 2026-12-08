@@ -13,12 +13,12 @@ class RedisError(Exception):
 def redis(lab, endpoint, *args):
     host = endpoint['Address']
     # Current emulator releases name TLS caches under .localhost, which is loopback
-    # by definition but is not resolved by every libc; the name still verifies TLS.
-    local_name = host.endswith('.localhost')
-    address = '127.0.0.1' if host == '0.0.0.0' or local_name else host
+    # by definition but is not resolved by every libc. Their certificate covers the
+    # loopback address, not that name.
+    address = '127.0.0.1' if host == '0.0.0.0' or host.endswith('.localhost') else host
     tls = ssl.create_default_context(cafile=str(lab.ca))
     with socket.create_connection((address, endpoint['Port']), timeout=10) as raw:
-        with tls.wrap_socket(raw, server_hostname=host if local_name else address) as connection:
+        with tls.wrap_socket(raw, server_hostname=address) as connection:
             encoded = [str(value).encode() for value in args]
             connection.sendall(b'*' + str(len(encoded)).encode() + b'\r\n' + b''.join(
                 b'$' + str(len(value)).encode() + b'\r\n' + value + b'\r\n' for value in encoded))
