@@ -128,6 +128,22 @@ lab and runner images on Ubuntu 26.04 (commit `526d4db` after merge).
 - The runner image moved to AWS CLI 2.43.4 and Helm 4.3.3. Renovate now tracks
   those pins and the other container images the lab starts.
 
+### Current lab images: 8 December 2026
+
+CI run `48154424857` on `main` (commit `c48c89e`) passed all **12** stages and
+**230** assertions with Docker 29.10.1, registry 3.1.3, HAProxy 3.5.0,
+Redis 8.12.1, CoreDNS 1.15.0 and BusyBox 1.38.0. Three of these needed a change
+in the lab, none in the platform:
+
+- Docker 29 pushes an image index. The lab's registry lookups did not accept
+  that media type and received 404. They now share one lookup that accepts both
+  index and single-manifest types.
+- Registry 3 reads `/etc/distribution/config.yml`. The read-only registry used
+  for the injected push failure had its configuration at the registry 2 path,
+  so it accepted pushes.
+- HAProxy 3.5 removed the `master-worker` configuration keyword and refused to
+  start. The lab already starts the proxy with `-W`.
+
 ## November 2026 development campaigns
 
 This records the local testing performed during development in November 2026, reconstructed from the retained results on 6 December 2026. It covers the earlier component and application checks, the connected rehearsal, the follow-up tests using upstream AWS components, the isolated cold installation, and the final four-platform comparison. The comparison was only the last part of the work.
