@@ -35,6 +35,14 @@ jobs:
           sudo modprobe -a nfs nfsv4 || { sudo apt-get update && sudo apt-get install -y "linux-modules-extra-$(uname -r)" nfs-common && sudo modprobe -a nfs nfsv4; }
           sudo modprobe -a ipt_REJECT ip6t_REJECT nf_reject_ipv4 nf_reject_ipv6 xt_statistic xt_recent loop
           grep -w nfs4 /proc/filesystems
+          # The runner image ships MySQL with an AppArmor profile attached by path. The
+          # lab's Kubernetes pods are unconfined, so that host profile would also confine
+          # the application's own mysqld: no socket, unreadable files, unstoppable pods.
+          if [ -f /etc/apparmor.d/usr.sbin.mysqld ]; then
+            sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mysqld
+            sudo ln -sf /etc/apparmor.d/usr.sbin.mysqld /etc/apparmor.d/disable/
+          fi
+          sudo aa-status 2>/dev/null | grep -ciE 'mysqld' || true
       - name: Run every lab stage
         run: bash tests/integration/run.sh all
       - name: Summarize
