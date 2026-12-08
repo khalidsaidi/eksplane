@@ -279,9 +279,11 @@ class Lab:
             for pod in pods:
                 for container in pod.get('status', {}).get('containerStatuses', []):
                     if container.get('restartCount', 0) and not container.get('ready'):
-                        self.run('kubectl', '--request-timeout=30s', '-n', pod['metadata']['namespace'], 'logs',
-                                 pod['metadata']['name'], '-c', container['name'], '--previous', '--tail=40',
-                                 check=False, timeout=60)
+                        for previous in (['--previous'], []):
+                            self.run('kubectl', '--request-timeout=30s', '-n', pod['metadata']['namespace'], 'logs',
+                                     pod['metadata']['name'], '-c', container['name'], '--tail=40', *previous,
+                                     check=False, timeout=60)
+            self.run('docker', 'logs', '--tail', '60', 'eksplane-nfs', check=False, timeout=60)
         except Exception:
             pass
 
