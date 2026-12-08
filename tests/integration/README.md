@@ -34,6 +34,10 @@ Balancer Controller. A missing or failing subsystem fails the suite.
   `sudo sysctl -w fs.inotify.max_user_instances=8192 fs.inotify.max_user_watches=1048576`.
   Keep larger existing limits. The runner checks these values before setup;
   otherwise Fluent Bit can fail with `Too many open files` despite available RAM.
+- No host AppArmor profile attached to `/usr/sbin/mysqld`. Ubuntu installs one
+  with MySQL, and it also confines the application's MySQL inside the lab's
+  pods: no socket, unreadable files and pods that cannot be stopped. Unload it
+  first: `sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mysqld`.
 
 No AWS account, production AWS credentials, existing Kubernetes cluster,
 preinstalled Terraform/Helm/kubectl, or files from another developer's home
@@ -218,7 +222,9 @@ Each invocation prints its run name and writes results under
 - `result.json`: selected suite, stage status and assertions. `complete` becomes
   true only after every required selected stage succeeds; a failure exits nonzero.
 - `source.json`: hashes identifying the tested source snapshot.
-- `logs/`: command output and focused delivery/transport records.
+- `logs/`: command output and focused delivery/transport records. When a stage
+  fails, `failure-*.log` holds the node, pod and event state and the logs of
+  containers that were not ready.
 - `container-name`: the exact owned container name for inspection or cleanup.
 
 Raw output is private test material and stays Git-ignored. Do not publish a raw
