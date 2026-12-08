@@ -264,6 +264,29 @@ class Lab:
         self.check('cold Kubernetes has no application environments',
                    not {'dev', 'staging'} & {n['metadata']['name'] for n in json.loads(self.kube('get', 'ns', '-o', 'json'))['items']})
 
+    def cluster_state(self):
+        # Best effort: leave the workload state of a failed stage in the logs.
+        if not Path(self.env.get('KUBECONFIG', '')).is_file():
+            return
+        for arguments in (['get', 'nodes', '-o', 'wide'], ['get', 'pods', '-A', '-o', 'wide'],
+                          ['get', 'events', '-A', '--sort-by=.lastTimestamp']):
+            try:
+                self.run('kubectl', '--request-timeout=30s', *arguments, check=False, timeout=60)
+            except Exception:
+                pass
+        try:
+            pods = json.loads(self.kube('get', 'pods', '-A', '-o', 'json'))['items']
+            for pod in pods:
+                for container in pod.get('status', {}).get('containerStatuses', []):
+                    if container.get('restartCount', 0) and not container.get('ready'):
+                        for previous in (['--previous'], []):
+                            self.run('kubectl', '--request-timeout=30s', '-n', pod['metadata']['namespace'], 'logs',
+                                     pod['metadata']['name'], '-c', container['name'], '--tail=40', *previous,
+                                     check=False, timeout=60)
+            self.run('docker', 'logs', '--tail', '60', 'eksplane-nfs', check=False, timeout=60)
+        except Exception:
+            pass
+
     def stage(self, name, fn):
         print(f'\n== {name} ==', flush=True)
         record = {'name': name, 'status': 'running'}
@@ -274,6 +297,7 @@ class Lab:
         except Exception as error:
             record.update(status='failed', error=str(error))
             self.save()
+            self.cluster_state()
             raise
         record['status'] = 'passed'
         self.save()

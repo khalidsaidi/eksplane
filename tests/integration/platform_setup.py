@@ -153,6 +153,9 @@ def prerequisites(lab):
     lab.client('dynamodb').create_table(TableName='eksplane-lab-locks',
         AttributeDefinitions=[{'AttributeName': 'LockID', 'AttributeType': 'S'}],
         KeySchema=[{'AttributeName': 'LockID', 'KeyType': 'HASH'}], BillingMode='PAY_PER_REQUEST')
+    # Table creation is asynchronous; Terraform's first state lock must not race it.
+    lab.client('dynamodb').get_waiter('table_exists').wait(TableName='eksplane-lab-locks',
+                                                           WaiterConfig={'Delay': 1, 'MaxAttempts': 120})
     zone = lab.client('route53').create_hosted_zone(Name='eksplane.test', CallerReference='eksplane-lab')
     lab.zone = zone['HostedZone']['Id'].split('/')[-1]
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)

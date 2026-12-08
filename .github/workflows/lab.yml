@@ -28,6 +28,7 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
           df -h / | tail -1
           free -g | sed -n 2p
+          nproc
       - name: Prepare the Docker host
         run: |
           sudo sysctl -w fs.inotify.max_user_instances=8192 fs.inotify.max_user_watches=1048576 net.ipv4.ip_forward=1
@@ -55,10 +56,21 @@ jobs:
         if: failure()
         run: |
           logs=$(ls -d .eksplane/lab/*/ | head -1)logs
-          last=$(sudo ls -t "$logs" | grep -E -- '-[0-9]{4}-' | head -1)
+          last=$(sudo ls -t "$logs" | grep -vE 'dockerd|aws-emulator|transport-corrections' | head -1)
           echo "== $last =="
           sudo grep -nE 'Error|error:|denied|failed|Traceback' "$logs/$last" | tail -30 | cut -c1-600 || true
           sudo tail -40 "$logs/$last" | cut -c1-600
+          operator=$(sudo ls -t "$logs" | grep -- '-bash.log$' | head -1)
+          echo "== $operator =="
+          sudo grep -nE 'Error|error:|denied|failed|timed out' "$logs/$operator" | tail -20 | cut -c1-700 || true
+          agent=$(sudo ls -t "$logs" | grep -- '-agent.log$' | head -1)
+          echo "== $agent =="
+          sudo tail -120 "$logs/$agent" | grep -v 'Stopping' | tail -40 | cut -c1-400
+          for state in $(sudo ls -t "$logs" | grep -E -- '-(kubectl|docker).log$' | head -24 | tac); do
+            echo "== $state =="
+            sudo grep -viE ' Running +0 | Completed | Normal |password|secret|token|^ *[]"{}[]' "$logs/$state" | tail -25 | cut -c1-900
+          done
+          nproc
       - name: Keep the result
         if: always()
         uses: actions/upload-artifact@v7
