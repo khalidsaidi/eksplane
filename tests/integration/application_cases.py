@@ -268,7 +268,7 @@ def verify_update_and_promote(lab, delivery, revision2, exact, update, baseline_
     before_failure = {name: image_ids(lab, name) for name in ['dev', 'staging']}
     failure = delivery.execute('dev-ui-image', overrides={'IMAGE_TAG': 'failed-build',
                                'DOCKERFILE': 'failure.Dockerfile', 'BUILD_CONTEXT': '.'}, expected_failure=True)
-    response = requests.get('http://127.0.0.1:5001/v2/eksplane-lab/ui/manifests/failed-build', timeout=10)
+    response = delivery.manifest('eksplane-lab/ui', 'failed-build')
     lab.check('failed build publishes no image', response.status_code == 404)
     lab.check('failed build leaves both releases unchanged',
               before_failure == {name: image_ids(lab, name) for name in ['dev', 'staging']})

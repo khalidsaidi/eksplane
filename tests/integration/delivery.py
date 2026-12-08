@@ -220,12 +220,15 @@ class Delivery:
             lab.check('delivery rejects injected ' + str(fault or 'build') + ' failure', record['status'] == 'failed')
         return record
 
+    def manifest(self, repository, tag):
+        # Docker 29 pushes an image index; earlier releases push a single manifest.
+        # A registry answers 404 for a tag whose media type the request does not accept.
+        return requests.get(f'http://127.0.0.1:5001/v2/{repository}/manifests/{tag}', headers={'Accept': ', '.join([
+            'application/vnd.oci.image.index.v1+json', 'application/vnd.docker.distribution.manifest.list.v2+json',
+            'application/vnd.oci.image.manifest.v1+json', 'application/vnd.docker.distribution.manifest.v2+json'])}, timeout=15)
+
     def digest(self, repository, tag):
-        response = requests.get(f'http://127.0.0.1:5001/v2/{repository}/manifests/{tag}',
-            headers={'Accept': ', '.join([
-                # Docker 29 pushes an image index; earlier releases push a single manifest.
-                'application/vnd.oci.image.index.v1+json', 'application/vnd.docker.distribution.manifest.list.v2+json',
-                'application/vnd.oci.image.manifest.v1+json', 'application/vnd.docker.distribution.manifest.v2+json'])}, timeout=15)
+        response = self.manifest(repository, tag)
         response.raise_for_status()
         digest = response.headers['Docker-Content-Digest']
         if not re.fullmatch(r'sha256:[0-9a-f]{64}', digest):
