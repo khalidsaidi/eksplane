@@ -297,7 +297,7 @@ def verify_logs(lab):
     since = int(time.time() * 1000) - 5000
     lab.kube('-n', 'logs', 'delete', 'pod/log-observation', '--ignore-not-found', '--wait=true')
     lab.apply({'apiVersion': 'v1', 'kind': 'Pod', 'metadata': {'name': 'log-observation', 'namespace': 'logs'},
-        'spec': {'containers': [{'name': 'probe', 'image': 'busybox:1.37.0',
+        'spec': {'containers': [{'name': 'probe', 'image': 'busybox:1.38.0',
                   'command': ['sh', '-ec', 'echo ' + marker + '; sleep 86400'],
                   'volumeMounts': [{'name': 'archive', 'mountPath': '/archive', 'readOnly': True}]}],
                  'volumes': [{'name': 'archive', 'persistentVolumeClaim': {'claimName': 'fluent-bit-archive'}}]}})
