@@ -28,6 +28,7 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
           df -h / | tail -1
           free -g | sed -n 2p
+          nproc
       - name: Prepare the Docker host
         run: |
           sudo sysctl -w fs.inotify.max_user_instances=8192 fs.inotify.max_user_watches=1048576 net.ipv4.ip_forward=1
@@ -51,6 +52,14 @@ jobs:
               print(f"- FAILED: {name}")
           PY
           df -h / | tail -1
+      - name: Show the failing step
+        if: failure()
+        run: |
+          logs=$(ls -d .eksplane/lab/*/ | head -1)logs
+          last=$(sudo ls -t "$logs" | grep -vE 'dockerd|aws-emulator|transport-corrections' | head -1)
+          echo "== $last =="
+          sudo grep -nE 'Error|error:|denied|failed|Traceback' "$logs/$last" | tail -30 | cut -c1-600 || true
+          sudo tail -40 "$logs/$last" | cut -c1-600
       - name: Keep the result
         if: always()
         uses: actions/upload-artifact@v7
