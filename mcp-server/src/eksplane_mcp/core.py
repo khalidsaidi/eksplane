@@ -141,7 +141,25 @@ def _str_list_len(n):
     return lambda v: isinstance(v, list) and len(v) == n
 
 
+def _whole(minimum):
+    return lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and v >= minimum and v == int(v)
+
+
+def _minor(v):
+    return isinstance(v, str) and re.fullmatch(r"1\.[0-9]{2}", v) is not None
+
+
 VALIDATIONS = {
+    'can(regex("^1\\\\.[0-9]{2}$", var.eks_version))': _minor,
+    'var.node_version == null ? true : can(regex("^1\\\\.[0-9]{2}$", var.node_version))': lambda v: v is None or _minor(v),
+    'var.node_disk_size == null ? true : var.node_disk_size >= 20 && floor(var.node_disk_size) == var.node_disk_size':
+        lambda v: v is None or _whole(20)(v),
+    'var.node_group_desired_capacity >= 0 && floor(var.node_group_desired_capacity) == var.node_group_desired_capacity': _whole(0),
+    'var.node_group_max_capacity >= 1 && floor(var.node_group_max_capacity) == var.node_group_max_capacity': _whole(1),
+    'var.node_group_min_capacity >= 0 && floor(var.node_group_min_capacity) == var.node_group_min_capacity': _whole(0),
+    'can(regex("^[a-z][a-z0-9-]*\\\\.[a-z0-9-]+$", var.node_instance_type))':
+        lambda v: isinstance(v, str) and re.search(r"^[a-z][a-z0-9-]*\.[a-z0-9-]+$", v) is not None,
+    'trimspace(var.ssh_key_name) != ""': lambda v: isinstance(v, str) and v.strip() != "",
     'contains(["On", "Off"], var.fluentbit_http_server)': lambda v: v in ("On", "Off"),
     'contains(["On", "Off"], var.fluentbit_read_from_head)': lambda v: v in ("On", "Off"),
     'var.fluentbit_persistence == null ? true : can(regex("^/[^[:space:]]+$", var.fluentbit_persistence.mount_path))':
@@ -315,6 +333,9 @@ def check_tfvars(component, content, cluster_class=None, environment=None, regio
     if isinstance(values.get("environment"), str) and len(values["environment"]) > 63:
         errors.append({"input": "environment", "issue": "at most 63 characters (a Kubernetes namespace)"})
 
+    if key == "clusters/eks":
+        _check_nodes(values, errors)
+
     target_region = region or values.get("aws_region")
     if key == "environments/app_deploy":
         _check_codebuild(values.get("codebuild_projects"), target_region, data, errors, warnings)
@@ -328,6 +349,20 @@ def check_tfvars(component, content, cluster_class=None, environment=None, regio
                        + (", CodeBuild projects" if key == "environments/app_deploy" else "")
                        + (", backend" if backend_content is not None else "")
                        + ". Not checked: provider-side rules and AWS resources; run terraform plan for those."}
+
+
+def _check_nodes(values, errors):
+    """The node group's ordering rules, which Terraform checks as preconditions at plan time."""
+    low, want, high = (values.get("node_group_" + n + "_capacity") for n in ("min", "desired", "max"))
+    if all(_whole(0)(v) for v in (low, want, high)) and not low <= want <= high:
+        errors.append({"input": "node_group_desired_capacity",
+                       "issue": "Node capacities must satisfy minimum <= desired <= maximum."})
+    cluster, nodes = values.get("eks_version"), values.get("node_version")
+    if _minor(cluster) and _minor(nodes):
+        gap = int(cluster.split(".")[1]) - int(nodes.split(".")[1])
+        if gap < 0 or gap > 3:
+            errors.append({"input": "node_version", "issue": "node_version must not be newer than eks_version, "
+                                                             "and at most three minor versions older."})
 
 
 def _clean(value):

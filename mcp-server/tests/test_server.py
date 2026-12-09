@@ -72,6 +72,27 @@ class TfvarsChecks(unittest.TestCase):
                 self.assertFalse(result["ok"])
                 self.assertIn(expected, issues(result))
 
+    def test_cluster_inputs_reject_values_aws_would_refuse(self):
+        text = (TERRAFORM / "clusters/eks/config/non-prod/us-east-1/non-prod-us-east-1.tfvars.example").read_text()
+        cases = {
+            ('eks_version = "1.37"', 'eks_version = "banana"'): "Kubernetes minor version",
+            ('eks_version = "1.37"', 'eks_version = "1.37.2"'): "Kubernetes minor version",
+            ('node_instance_type = "m5.2xlarge"', 'node_instance_type = "large"'): "EC2 instance type",
+            ("node_group_desired_capacity = 3", "node_group_desired_capacity = 99"): "minimum <= desired <= maximum",
+            ("node_group_min_capacity = 2", "node_group_min_capacity = 1.5"): "whole number",
+            ('eks_version = "1.37"', 'eks_version = "1.37"\nnode_version = "1.38"'): "must not be newer",
+            ('eks_version = "1.37"', 'eks_version = "1.37"\nnode_version = "1.33"'): "three minor versions",
+            ('eks_version = "1.37"', 'eks_version = "1.37"\nnode_disk_size = 8'): "20 or more",
+        }
+        for (before, after), expected in cases.items():
+            with self.subTest(change=after):
+                self.assertIn(before, text)
+                result = core.check_tfvars("clusters/eks", text.replace(before, after))
+                self.assertIn(expected, issues(result))
+        staged = core.check_tfvars("clusters/eks", text.replace('eks_version = "1.37"',
+                                                                 'eks_version = "1.37"\nnode_version = "1.36"'))
+        self.assertNotIn("node_version", issues(staged))
+
     def test_target_mismatch_and_script_supplied_inputs(self):
         result = core.check_tfvars("clusters/network", NETWORK.read_text(), "non-prod", region="us-west-2")
         self.assertIn("the target is 'us-west-2'", issues(result))

@@ -80,4 +80,15 @@ resource "aws_eks_node_group" "default" {
     ClusterEnvironment = var.cluster_environment
     Environment        = var.cluster_environment
   }
+
+  lifecycle {
+    precondition {
+      condition     = var.node_group_min_capacity <= var.node_group_desired_capacity && var.node_group_desired_capacity <= var.node_group_max_capacity
+      error_message = "Node capacities must satisfy minimum <= desired <= maximum."
+    }
+    precondition {
+      condition     = var.node_version == null ? true : tonumber(split(".", var.node_version)[1]) <= tonumber(split(".", var.eks_version)[1]) && tonumber(split(".", var.eks_version)[1]) - tonumber(split(".", var.node_version)[1]) <= 3
+      error_message = "node_version must not be newer than eks_version, and at most three minor versions older."
+    }
+  }
 }

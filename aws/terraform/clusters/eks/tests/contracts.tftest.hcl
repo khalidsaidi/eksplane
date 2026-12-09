@@ -41,3 +41,60 @@ run "staged_node_upgrade_and_explicit_disk" {
     error_message = "Explicit staging and disk choices must reach the managed node group."
   }
 }
+run "rejects_a_version_that_is_not_a_kubernetes_minor" {
+  command = plan
+  variables {
+    eks_version = "banana"
+  }
+  expect_failures = [var.eks_version]
+}
+run "rejects_a_patch_level_version" {
+  command = plan
+  variables {
+    eks_version = "1.37.2"
+  }
+  expect_failures = [var.eks_version]
+}
+run "rejects_an_instance_type_that_is_not_one" {
+  command = plan
+  variables {
+    node_instance_type = "large"
+  }
+  expect_failures = [var.node_instance_type]
+}
+run "rejects_fractional_or_negative_capacity" {
+  command = plan
+  variables {
+    node_group_min_capacity     = -1
+    node_group_desired_capacity = 1.5
+  }
+  expect_failures = [var.node_group_min_capacity, var.node_group_desired_capacity]
+}
+run "rejects_desired_capacity_above_the_maximum" {
+  command = plan
+  variables {
+    node_group_desired_capacity = 99
+  }
+  expect_failures = [aws_eks_node_group.default]
+}
+run "rejects_nodes_newer_than_the_control_plane" {
+  command = plan
+  variables {
+    node_version = "1.38"
+  }
+  expect_failures = [aws_eks_node_group.default]
+}
+run "rejects_nodes_more_than_three_minors_behind" {
+  command = plan
+  variables {
+    node_version = "1.33"
+  }
+  expect_failures = [aws_eks_node_group.default]
+}
+run "rejects_a_disk_smaller_than_the_node_image" {
+  command = plan
+  variables {
+    node_disk_size = 8
+  }
+  expect_failures = [var.node_disk_size]
+}
