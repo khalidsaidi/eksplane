@@ -242,7 +242,7 @@
  {
   "file": "docs/upgrading.md",
   "heading": "What has been checked",
-  "text": "This upgrade has been rehearsed end to end, on 9 December 2026: v0.3.0 was installed with the sample shop and orders were placed; the load balancer controller's resource definitions were applied; then v0.4.0's code was applied over it component by component. No plan destroyed or replaced a resource. The add-ons upgraded in place to the versions above, the orders placed before the upgrade were still there, the storage volumes were the same ones, and new orders went through in both environments. AWS's services were emulated in that rehearsal, as described in [What is proven](what-is-proven.md); apply to non-production first."
+  "text": "This upgrade has been rehearsed end to end on 9 December 2026, locally and on GitHub's runners ([run 48320707793](https://github.com/khalidsaidi/eksplane/actions/runs/48320707793)): v0.3.0 was installed with the sample shop and orders were placed; the load balancer controller's resource definitions were applied; then v0.4.0's code was applied over it component by component. No plan destroyed or replaced a resource. The add-ons upgraded in place to the versions above, the orders placed before the upgrade were still there, the storage volumes were the same ones, and new orders went through in both environments. AWS's services were emulated in that rehearsal, as described in [What is proven](what-is-proven.md); apply to non-production first."
  },
  {
   "file": "docs/try-it.md",
