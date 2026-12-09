@@ -1,6 +1,8 @@
 FROM ubuntu:26.04
 
 ARG DEBIAN_FRONTEND=noninteractive
+# Package mirrors drop connections now and then; retry instead of failing the whole run.
+RUN echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries
 RUN apt-get update && apt-get install -y --no-install-recommends \
     bash ca-certificates curl git unzip jq python3 python3-venv \
     docker.io docker-compose-v2 iproute2 iptables openssl procps \
