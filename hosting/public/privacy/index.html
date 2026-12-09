@@ -29,6 +29,16 @@
     <h2>The agent plugin</h2>
     <p>The plugin and its local MCP server run on your computer and read only your local checkout. They send nothing to Eksplane.</p>
 
+    <h2>How long data is kept</h2>
+    <ul>
+      <li><strong>What you send to the MCP server</strong> (tfvars, plans, questions): not kept. It is checked in memory and discarded when the request ends.</li>
+      <li><strong>Request logs and the server's usage log</strong> at Google Cloud (time, path, response code, IP address, user agent; tool name and coarse outcome): 30 days, then deleted automatically.</li>
+      <li><strong>Usage statistics</strong> at PostHog (page views, named clicks, tool name and coarse outcome; no identifier for you): one year, then deleted automatically.</li>
+      <li><strong>Error reports</strong> at Sentry (stack traces without request content): 30 days, then deleted automatically.</li>
+      <li><strong>In your browser:</strong> nothing. The site sets no cookies and stores nothing.</li>
+    </ul>
+    <p>These periods are the retention settings of the services named; we keep no other copies.</p>
+
     <h2>Service providers</h2>
     <p>Google Cloud and Firebase (hosting), PostHog (usage statistics) and Sentry (error reports) process the data described above on our behalf.</p>
 
