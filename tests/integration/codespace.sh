@@ -13,7 +13,11 @@ set -euo pipefail
 [[ "${CODESPACES:-}" == true ]] || { echo 'This script is for GitHub Codespaces only.' >&2; exit 0; }
 
 export DEBIAN_FRONTEND=noninteractive
-command -v modprobe >/dev/null && command -v setfacl >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq kmod acl; }
+if ! command -v modprobe >/dev/null || ! command -v setfacl >/dev/null; then
+  # The image lists a third-party package source whose signing key has expired; that must not stop this.
+  sudo apt-get update -qq || true
+  sudo apt-get install -y -qq kmod acl
+fi
 
 modules=(nfs nfsv4 ipt_REJECT ip6t_REJECT nf_reject_ipv4 nf_reject_ipv6 xt_statistic xt_recent loop)
 if ! sudo modprobe -a "${modules[@]}" 2>/dev/null || ! grep -qw nfs4 /proc/filesystems; then
