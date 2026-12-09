@@ -1,6 +1,6 @@
 [project]
 name = "eksplane-mcp"
-version = "0.3.0"
+version = "0.4.0"
 description = "Eksplane MCP server: docs, configuration checks and plan review for the Eksplane AWS/EKS platform"
 readme = "README.md"
 license = "Apache-2.0"

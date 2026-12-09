@@ -101,7 +101,9 @@ def search_docs(query, limit=5):
         if score:
             scored.append((score, section))
     scored.sort(key=lambda item: -item[0])
-    base = contracts()["repository"] + "/blob/v" + contracts()["version"] + "/"
+    # The bundled text is built from the main branch, which can be ahead of the last tag;
+    # a tag link would then show different text, or 404 for a page added since.
+    base = contracts()["repository"] + "/blob/main/"
     return {"query": query, "results": [
         {"file": s["file"], "heading": s["heading"], "url": base + s["file"],
          "text": s["text"] if len(s["text"]) <= 2500 else s["text"][:2500] + " …"}
