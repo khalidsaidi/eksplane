@@ -121,7 +121,8 @@ class Lab:
         raise TimeoutError(f'{description} did not become ready ({error or "condition false"})')
 
     def check(self, name, condition, **observed):
-        result = {'name': name, 'passed': bool(condition), 'observed': observed}
+        result = {'name': name, 'passed': bool(condition), 'observed': observed,
+                  'stage': self.stages[-1]['name'] if self.stages else None}
         self.assertions.append(result)
         self.save()
         if not condition:
@@ -300,17 +301,18 @@ class Lab:
 
     def stage(self, name, fn):
         print(f'\n== {name} ==', flush=True)
-        record = {'name': name, 'status': 'running'}
+        record = {'name': name, 'status': 'running', 'started': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
         self.stages.append(record)
         self.save()
+        begun = time.monotonic()
         try:
             fn(self)
         except Exception as error:
-            record.update(status='failed', error=str(error))
+            record.update(status='failed', error=str(error), seconds=round(time.monotonic() - begun))
             self.save()
             self.cluster_state()
             raise
-        record['status'] = 'passed'
+        record.update(status='passed', seconds=round(time.monotonic() - begun))
         self.save()
 
 
@@ -331,6 +333,9 @@ def main():
         summary['complete'] = True
         (RESULTS / 'result.json').write_text(json.dumps(summary, indent=2) + '\n')
         print('All selected scenarios passed. Results: ' + str(RESULTS / 'result.json'))
+        if suite == 'practice':
+            import practice
+            practice.serve(lab)
     except Exception:
         traceback.print_exc()
         raise SystemExit(1)

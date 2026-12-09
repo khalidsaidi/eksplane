@@ -151,7 +151,11 @@ class Delivery:
             revision = source_version or project['sourceVersion']
             if not re.fullmatch(r'[0-9a-f]{40}', revision):
                 raise ValueError('Expected a full pinned source revision')
-            lab.run('git', 'clone', '--quiet', '--no-local', '--no-checkout', self.source, source)
+            # The practice environment builds applications mounted under /apps; every
+            # other project uses the pinned sample application.
+            location = project['source'].get('location') or ''
+            origin = Path(location) if location.startswith('/apps/') else self.source
+            lab.run('git', 'clone', '--quiet', '--no-local', '--no-checkout', origin, source)
             lab.run('git', '-C', source, 'checkout', '--quiet', '--detach', revision)
             spec = project['source']['buildspec']
             recipe = next((name for name in ['build-image', 'deploy-helm']
@@ -161,12 +165,22 @@ class Delivery:
             (source / 'buildspec.yml').write_text(spec)
             settings = {v['name']: v['value'] for v in project['environment']['environmentVariables']}
             settings.update(overrides or {})
+            # Practice only: an application without its own chart or values gets the
+            # platform's workload chart and a minimal values file in this build's copy.
+            chart = settings.pop('EKSPLANE_LAB_SUPPLY_CHART', None)
+            values = settings.pop('EKSPLANE_LAB_SUPPLY_VALUES', None)
             settings.update(BASH_ENV='/opt/eksplane-test-transport.bash',
                             AWS_ACCESS_KEY_ID=lab.env['AWS_ACCESS_KEY_ID'],
                             AWS_SECRET_ACCESS_KEY=lab.env['AWS_SECRET_ACCESS_KEY'],
                             AWS_REGION=REGION, AWS_DEFAULT_REGION=REGION,
                             AWS_ENDPOINT_URL=f'http://{GATEWAY}:9298', AWS_EC2_METADATA_DISABLED='true',
                             DOCKER_BUILDKIT='1')
+            if chart:
+                shutil.copytree(lab.repo / 'deployment/charts/workload', source / chart)
+            if values:
+                target = source / settings['HELM_VALUES_FILE']
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(yaml.safe_dump(json.loads(values)))
             if recipe == 'deploy-helm':
                 (source / '.eksplane-kubeconfig').write_text(yaml.safe_dump(lab.kubeconfig))
             envfile = folder / 'build.env'

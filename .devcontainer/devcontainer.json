@@ -1,0 +1,12 @@
+{
+  "name": "Eksplane practice environment",
+  "image": "mcr.microsoft.com/devcontainers/universal:2",
+  "hostRequirements": { "cpus": 4, "memory": "16gb" },
+  "postStartCommand": "bash tests/integration/codespace.sh",
+  "forwardPorts": [18080, 18081, 18090],
+  "portsAttributes": {
+    "18080": { "label": "Sample shop (dev)" },
+    "18081": { "label": "Sample shop (staging)" },
+    "18090": { "label": "Your application" }
+  }
+}
