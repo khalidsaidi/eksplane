@@ -28,8 +28,10 @@ SECONDS = 7
 NETWORK_TFVARS = ('aws_region = "us-east-1"\ncluster_environment = "non-prod"\n'
                   'availability_zones = ["us-east-1a", "us-east-1b", "us-east-1c"]\n'
                   'bastion_key_name = "REPLACE_WITH_BASTION_KEY_NAME"')
-PLAN = json.loads(PLUGIN["extensions"]["com.openai"]["review"]["test_cases"]["positive"][3]["prompt"].split("\n", 1)[1])
+PLAN = json.loads(next(case for case in REVIEW["positive"] if case["tools_triggered"] == "review_plan")["prompt"].split("\n", 1)[1])
 CALLS = [
+    ("try_eksplane", {"system": "Ubuntu laptop", "memory_gb": 32}),
+    ("what_is_tested", {}),
     ("list_components", {}),
     ("describe_inputs", {"component": "clusters/network", "names": ["availability_zones"]}),
     ("check_tfvars", {"component": "clusters/network", "content": NETWORK_TFVARS}),
@@ -49,6 +51,15 @@ def call(name, arguments):
 
 
 def excerpt(name, result):
+    if name == "try_eksplane":
+        routes = "\n".join(f"  {r['route']}: {r.get('command', r.get('how', ''))}  ({r.get('takes', '')})" for r in result["recommended"])
+        return (f"costs: {result['costs']}\nsuitable for the full platform: {result['this_machine']['suitable_for_the_full_platform']}\n"
+                f"start: {result['start']}\nrecommended:\n{routes}\n\n{result['what_is_real'][:260]}")
+    if name == "what_is_tested":
+        tested = result["tested_versions"]
+        areas = "\n".join(f"  {area}: {len(items)} proven" for area, items in result["proven"].items())
+        return (f"kubernetes: {tested['kubernetes']}\nproviders: {tested['terraform_providers']}\n"
+                f"proven, by area:\n{areas}\n\nnot proven locally: {result['not_proven_locally'][:200]}")
     if name == "list_components":
         return "\n".join(f"{i}. {k}  ({v['scope']})" for i, (k, v) in enumerate(result["components"].items(), 1))
     if name == "describe_inputs":
