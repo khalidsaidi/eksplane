@@ -84,6 +84,10 @@ Passing runs on `main`: [the Integration lab workflow](https://github.com/khalid
 - An installation of the previous release is upgraded in place to this one: every component's plan is reviewed and destroys or replaces nothing, the documented steps are enough, and the shop, its orders and its storage come through.
 <!-- generated:proven:end -->
 
+## Upgrading in place
+
+A second run starts from the previous release: it installs that release's platform with the sample shop and takes orders, then applies this code over it the way an operator would, following [the upgrade guide](upgrading.md). Every component is planned first and the plan is reviewed; the run fails if any plan destroys or replaces a resource. Afterwards the orders placed before the upgrade must still be there, the storage volumes must be the same ones, the add-ons must be on the versions this release pins, and a new order must go through in both environments.
+
 ## When delivery fails
 
 The run breaks delivery on purpose at six points and checks the same three things each time: the failure is reported at the step where it happened, nothing is published or triggered beyond that step, and both environments keep serving the same images with the same orders.
