@@ -32,8 +32,6 @@ PLAN = json.loads(next(case for case in REVIEW["positive"] if case["tools_trigge
 CALLS = [
     ("try_eksplane", {"system": "Ubuntu laptop", "memory_gb": 32}),
     ("what_is_tested", {}),
-    ("list_components", {}),
-    ("describe_inputs", {"component": "clusters/network", "names": ["availability_zones"]}),
     ("check_tfvars", {"component": "clusters/network", "content": NETWORK_TFVARS}),
     ("review_plan", {"plan_json": json.dumps(PLAN)}),
     ("search_docs", {"query": "How do I get kubectl access to my Eksplane cluster from the bastion?", "limit": 1}),
