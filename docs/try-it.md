@@ -50,4 +50,4 @@ If your repository has no Helm chart, the platform's [workload chart](../deploym
 
 ## On GitHub's runners
 
-The full run also works as a GitHub Actions job with no secrets: it is the `Integration lab` workflow, which runs on every change to the platform. To run it on your own copy, fork the repository, enable Actions on the fork, and start the workflow from the Actions tab. The job summary lists each stage and the result file is attached to the run, together with screenshots of a purchase in each environment.
+The full run also works as a GitHub Actions job with no secrets: it is the `Integration lab` workflow, which runs on every change to the platform. To run it on your own copy, fork the repository, enable Actions on the fork, and start the workflow from the Actions tab. Keep the fork public: GitHub gives private repositories a smaller runner (2 CPUs, 7 GB) on which the run does not fit. The job summary lists each stage and the result file is attached to the run, together with screenshots of a purchase in each environment.
