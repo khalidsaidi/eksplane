@@ -191,8 +191,19 @@ class Delivery:
                        '-s', source, '-e', envfile]
             if project['environment'].get('privilegedMode'):
                 command.append('-d')
-            result = self.run_agent(command, run_id, project['timeoutInMinutes'] * 60)
-            phases = dict(re.findall(r'Phase complete: (\w+) State: (\w+)', result.stdout + result.stderr))
+            # An image build downloads from public package mirrors, which fail now and then. A build
+            # that is meant to pass gets two more tries; one that still fails, fails the run. Builds
+            # with an injected fault, or expected to fail, run once.
+            attempts = 1 if expected_failure or fault or recipe != 'build-image' else 3
+            for attempt in range(1, attempts + 1):
+                result = self.run_agent(command, run_id, project['timeoutInMinutes'] * 60)
+                phases = dict(re.findall(r'Phase complete: (\w+) State: (\w+)', result.stdout + result.stderr))
+                if phases.get('BUILD') != 'FAILED' or attempt == attempts:
+                    break
+                lab.run('docker', 'rm', '-f', 'agent-resources-agent-1', 'agent-resources-build-1', check=False)
+                for leftover in exported.iterdir():
+                    shutil.rmtree(leftover) if leftover.is_dir() else leftover.unlink()
+            record['attempts'] = attempt
             record.update(recipe=recipe, source_revision=revision, phases=phases,
                           buildspec_sha256=hashlib.sha256(spec.encode()).hexdigest())
             if result.returncode or any(phases.get(p) != 'SUCCEEDED' for p in ['PRE_BUILD', 'BUILD', 'POST_BUILD']):

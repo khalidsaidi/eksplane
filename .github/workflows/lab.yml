@@ -96,7 +96,7 @@ jobs:
             file=$(sudo ls -t "$logs" | grep -- "-$kind.log$" | head -1)
             [ -n "$file" ] || continue
             echo "== $file =="
-            sudo grep -E 'Error|error:|denied|FAILED|timed out' "$logs/$file" | grep -viE "$redact" | tail -15 | cut -c1-500 || true
+            sudo grep -E 'Error|ERROR|error:|denied|FAILED|timed out|Could not|Failed to|failed to|curl: \(' "$logs/$file" | grep -viE "$redact" | tail -25 | cut -c1-500 || true
           done
           echo "== pods not running =="
           sudo grep -vE ' Running | Completed ' "$logs/failure-pods.log" 2>/dev/null | cut -c1-200 || true
