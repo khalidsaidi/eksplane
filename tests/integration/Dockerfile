@@ -1,6 +1,8 @@
 FROM ubuntu:26.04
 
 ARG DEBIAN_FRONTEND=noninteractive
+# Package mirrors drop connections now and then; retry instead of failing the whole run.
+RUN echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries
 RUN apt-get update && apt-get install -y --no-install-recommends \
     bash ca-certificates curl git unzip jq python3 python3-venv \
     docker.io docker-compose-v2 iproute2 iptables openssl procps \
@@ -50,7 +52,12 @@ COPY requirements.txt /opt/lab/requirements.txt
 RUN pip install --no-cache-dir -r /opt/lab/requirements.txt
 RUN apt-get update && apt-get install -y --no-install-recommends nodejs npm haproxy \
     && rm -rf /var/lib/apt/lists/*
-RUN playwright install --with-deps chromium
+# The browser's system packages come from Ubuntu's mirrors, which are briefly inconsistent while
+# they publish updates (a listed package answers 404). Try again after a pause before giving up.
+RUN for attempt in 1 2 3 4; do \
+      playwright install --with-deps chromium && exit 0; \
+      echo "Browser install failed (attempt $attempt); retrying in 60 seconds" >&2; sleep 60; apt-get update; \
+    done; exit 1
 ENV AWS_EC2_METADATA_DISABLED=true EMULATOR_TELEMETRY=off PYTHONUNBUFFERED=1
 WORKDIR /work
 ENTRYPOINT ["python", "/source/tests/integration/lab.py"]

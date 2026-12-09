@@ -50,6 +50,13 @@ case "${1:-}" in
     ;;
 esac
 
+if [[ "${CODESPACES:-}" == true && "$suite" != contracts && ! -e /tmp/eksplane-codespace-ready ]]; then
+  if pgrep -f tests/integration/codespace.sh >/dev/null; then
+    echo 'This Codespace is still preparing itself (about two minutes after it starts). Waiting for it...' >&2
+    while pgrep -f tests/integration/codespace.sh >/dev/null; do sleep 5; done
+  fi
+  [[ -e /tmp/eksplane-codespace-ready ]] || { echo 'This Codespace is not prepared. Run: bash tests/integration/codespace.sh' >&2; exit 1; }
+fi
 command -v docker >/dev/null || { echo 'Install Docker Engine before running the integration lab.' >&2; exit 1; }
 if [[ "$suite" != contracts ]]; then
 for setting in max_user_instances max_user_watches; do

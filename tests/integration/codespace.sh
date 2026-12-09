@@ -12,6 +12,8 @@
 set -euo pipefail
 [[ "${CODESPACES:-}" == true ]] || { echo 'This script is for GitHub Codespaces only.' >&2; exit 0; }
 
+ready=/tmp/eksplane-codespace-ready
+rm -f "$ready"
 export DEBIAN_FRONTEND=noninteractive
 if ! command -v modprobe >/dev/null || ! command -v setfacl >/dev/null; then
   # The image lists a third-party package source whose signing key has expired; that must not stop this.
@@ -64,6 +66,7 @@ if [[ "$(docker info --format '{{.DockerRootDir}}' 2>/dev/null)" != "$store/dock
 fi
 docker run --rm --user 65532:65532 busybox:1.38.0 true || { echo 'Non-root containers cannot run on the Docker disk.' >&2; exit 1; }
 
+touch "$ready"
 cat <<'READY'
 
 This Codespace is ready.

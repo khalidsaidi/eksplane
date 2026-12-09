@@ -150,6 +150,9 @@ in the lab, none in the platform:
 - The practice installation was used end to end on this machine and in a 4-core GitHub Codespace prepared only by the repository's Codespace configuration: both shops answered on localhost, an application of our own was onboarded and served, a release with a missing image failed while the shop kept serving.
 - Upgrade rehearsals with the `upgrade` suite: from v0.4.0 (in CI and locally) and from v0.3.0 (locally, `EKSPLANE_UPGRADE_FROM=v0.3.0`). In both, every component's plan was reviewed and none destroyed or replaced a resource; orders and storage volumes were unchanged; the add-ons ended on the pinned versions; new orders went through. From v0.3.0 this covered AWS provider 5 to 6, Helm and Kubernetes providers 2 to 3, and the load balancer controller chart 1.8.1 to 3.7.1 after applying its resource definitions.
 - The first rehearsal found that the emulator returns an IAM OIDC provider under its own address, which made every later plan propose to replace it. The lab's adapter now returns the URL the provider was created with (reported as aws/aws-emulator#756).
+- The upgrade from v0.3.0 was repeated on GitHub's runner with the workflow's `upgrade_from` input (run `48320707793`): 5 stages, 69 assertions, upgrade stage 8 minutes.
+- A second fresh Codespace, created from `main`, prepared itself and ran the practice installation: ready in 44 minutes, both shops answering, a release passed.
+- Image builds of the sample application failed twice that day on downloads from public mirrors. Builds that are meant to pass are now tried up to three times, and the lab's own images retry package downloads.
 - A copy of the repository in a private GitHub repository could not complete the run: private repositories get a 2-CPU, 7 GB hosted runner whose disk filled. Public repositories and forks of them get the 4-CPU runner the run needs.
 
 ## November 2026 development campaigns
