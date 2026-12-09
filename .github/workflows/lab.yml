@@ -17,6 +17,11 @@ on:
       - "deployment/**"
       - ".github/workflows/lab.yml"
   workflow_dispatch:
+    inputs:
+      upgrade_from:
+        description: "Release tag the upgrade job starts from (default: the newest tag)"
+        required: false
+        default: ""
 
 concurrency:
   group: lab-${{ github.ref }}
@@ -61,6 +66,8 @@ jobs:
           fi
           sudo aa-status 2>/dev/null | grep -ciE 'mysqld' || true
       - name: Run the ${{ matrix.suite }} suite
+        env:
+          EKSPLANE_UPGRADE_FROM: ${{ inputs.upgrade_from }}
         run: bash tests/integration/run.sh ${{ matrix.suite }}
       - name: Summarize
         if: always()
