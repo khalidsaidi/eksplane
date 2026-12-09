@@ -144,6 +144,14 @@ in the lab, none in the platform:
 - HAProxy 3.5 removed the `master-worker` configuration keyword and refused to
   start. The lab already starts the proxy with `-W`.
 
+### Practice installation, Codespaces and upgrade rehearsals: 9 December 2026
+
+- CI run on `main` after the practice-installation change passed **13** stages and **235** assertions, including the new onboarding stage (an application the platform had not seen, built and released through configured projects).
+- The practice installation was used end to end on this machine and in a 4-core GitHub Codespace prepared only by the repository's Codespace configuration: both shops answered on localhost, an application of our own was onboarded and served, a release with a missing image failed while the shop kept serving.
+- Upgrade rehearsals with the `upgrade` suite: from v0.4.0 (in CI and locally) and from v0.3.0 (locally, `EKSPLANE_UPGRADE_FROM=v0.3.0`). In both, every component's plan was reviewed and none destroyed or replaced a resource; orders and storage volumes were unchanged; the add-ons ended on the pinned versions; new orders went through. From v0.3.0 this covered AWS provider 5 to 6, Helm and Kubernetes providers 2 to 3, and the load balancer controller chart 1.8.1 to 3.7.1 after applying its resource definitions.
+- The first rehearsal found that the emulator returns an IAM OIDC provider under its own address, which made every later plan propose to replace it. The lab's adapter now returns the URL the provider was created with (reported as aws/aws-emulator#756).
+- A copy of the repository in a private GitHub repository could not complete the run: private repositories get a 2-CPU, 7 GB hosted runner whose disk filled. Public repositories and forks of them get the 4-CPU runner the run needs.
+
 ## November 2026 development campaigns
 
 This records the local testing performed during development in November 2026, reconstructed from the retained results on 6 December 2026. It covers the earlier component and application checks, the connected rehearsal, the follow-up tests using upstream AWS components, the isolated cold installation, and the final four-platform comparison. The comparison was only the last part of the work.

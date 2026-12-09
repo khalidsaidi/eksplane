@@ -242,7 +242,7 @@
  {
   "file": "docs/upgrading.md",
   "heading": "What has been checked",
-  "text": "A new installation of v0.4.0 passes the full run described in the [testing record](testing-record.md). Upgrading an existing v0.3.0 installation in place has not yet been rehearsed end to end; the steps above come from the changes in this release and from the upstream projects' upgrade instructions. Apply them to non-production first."
+  "text": "This upgrade has been rehearsed end to end, on 9 December 2026: v0.3.0 was installed with the sample shop and orders were placed; the load balancer controller's resource definitions were applied; then v0.4.0's code was applied over it component by component. No plan destroyed or replaced a resource. The add-ons upgraded in place to the versions above, the orders placed before the upgrade were still there, the storage volumes were the same ones, and new orders went through in both environments. AWS's services were emulated in that rehearsal, as described in [What is proven](what-is-proven.md); apply to non-production first."
  },
  {
   "file": "docs/try-it.md",
@@ -267,7 +267,7 @@
  {
   "file": "docs/try-it.md",
   "heading": "On GitHub's runners",
-  "text": "The full run also works as a GitHub Actions job with no secrets: it is the `Integration lab` workflow, which runs on every change to the platform. To run it on your own copy, fork the repository, enable Actions on the fork, and start the workflow from the Actions tab. The job summary lists each stage and the result file is attached to the run, together with screenshots of a purchase in each environment."
+  "text": "The full run also works as a GitHub Actions job with no secrets: it is the `Integration lab` workflow, which runs on every change to the platform. To run it on your own copy, fork the repository, enable Actions on the fork, and start the workflow from the Actions tab. Keep the fork public: GitHub gives private repositories a smaller runner (2 CPUs, 7 GB) on which the run does not fit. The job summary lists each stage and the result file is attached to the run, together with screenshots of a purchase in each environment."
  },
  {
   "file": "docs/what-is-proven.md",

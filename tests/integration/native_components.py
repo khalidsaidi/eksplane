@@ -1,5 +1,6 @@
 """Install the repository's actual controllers with local AWS transports."""
 import json
+import re
 import os
 from pathlib import Path
 
@@ -92,6 +93,10 @@ def configure_addons(lab):
     overrides = json.loads(path.read_text())
     # The original chart versions, service accounts and role annotations stay in
     # the product configuration. These values replace only execution transports.
+    # An upgrade rehearsal installs an older release first. Before chart 3, the load balancer
+    # controller's chart rendered envFrom inside env, and the controller used AWS SDK v1 service names.
+    controller_tf = (lab.repo / 'aws/terraform/clusters/eks_addons/load_balancer_controller.tf').read_text()
+    old_controller = int(re.search(r'(?m)^\s*version\s*=\s*"(\d+)\.', controller_tf)[1]) < 3
     values = {
         'aws_ebs_csi_driver': {'controller': {'env': endpoint_env},
                               'node': {'env': imds_env + endpoint_env, 'metadataSources': 'imds'}},
@@ -104,6 +109,12 @@ def configure_addons(lab):
             'enableWafv2': False, 'envFrom': [{'secretRef': {'name': 'eksplane-emulator'}}]},
         'metrics_server': {'args': ['--kubelet-insecure-tls']},
     }
+    if old_controller:
+        controller = values['aws_load_balancer_controller']
+        del controller['envFrom']
+        controller['env'].update({key: lab.env[key] for key in ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']})
+        controller['awsApiEndpoints'] += ',' + ','.join(
+            f'{service}=http://{GATEWAY}:9298' for service in ['ec2', 'elasticloadbalancing', 'acm', 'sts', 'wafv2', 'waf-regional', 'shield', 'tagging'])
     releases = {name: {'values': [yaml.safe_dump(value)]} for name, value in values.items()}
     fluent = '''${yamlencode(merge(yamldecode(local.fluentbit_values), {
  cloudWatchLogs = merge(yamldecode(local.fluentbit_values).cloudWatchLogs, {
