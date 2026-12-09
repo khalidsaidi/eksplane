@@ -30,12 +30,17 @@ if ! sudo modprobe -a "${modules[@]}" 2>/dev/null || ! grep -qw nfs4 /proc/files
   work=$(mktemp -d)
   for package in linux-modules linux-modules-extra; do
     file="${package}-${kernel}_${version}_amd64.deb"
-    curl -fsSL -o "$work/$file" "http://archive.ubuntu.com/ubuntu/pool/main/l/$source/$file" ||
-      curl -fsSL -o "$work/$file" "http://security.ubuntu.com/ubuntu/pool/main/l/$source/$file" ||
+    curl -fsSL --retry 3 --retry-all-errors -o "$work/$file" "http://archive.ubuntu.com/ubuntu/pool/main/l/$source/$file" ||
+      curl -fsSL --retry 3 --retry-all-errors -o "$work/$file" "http://security.ubuntu.com/ubuntu/pool/main/l/$source/$file" ||
       { echo "Could not download $file for the running kernel." >&2; exit 1; }
+    # Unpack beside, never onto /: the package's top-level folders would replace the system's own.
+    dpkg-deb -x "$work/$file" "$work/unpacked"
   done
+  found=$(find "$work/unpacked" -type d -path "*/lib/modules/$kernel" | head -1)
+  [[ -n "$found" ]] || { echo "The packages hold no modules for $kernel." >&2; exit 1; }
+  sudo mkdir -p /lib/modules
   sudo rm -rf "/lib/modules/$kernel"
-  for file in "$work"/*.deb; do sudo dpkg-deb -x "$file" /; done
+  sudo cp -a "$found" "/lib/modules/$kernel"
   sudo depmod -a "$kernel"
   sudo modprobe -a "${modules[@]}"
   rm -rf "$work"
