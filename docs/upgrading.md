@@ -17,7 +17,7 @@ git checkout v0.4.0
 
 Your configured `.tfvars` and backend `.hcl` files are Git-ignored and stay in place.
 
-**Before you apply anything**
+### Before you apply anything
 
 1. *Load balancer controller definitions.* The controller moves from chart 1.8.1 to 3.7.1. Helm installs its resource definitions only on a first install, so apply the current ones to each existing cluster first:
 
@@ -29,7 +29,7 @@ Your configured `.tfvars` and backend `.hcl` files are Git-ignored and stay in p
 
 3. *Kubernetes version.* The release does not change your `eks_version`; only the examples changed. Upgrade Kubernetes separately, one minor version at a time, as AWS requires.
 
-**What the plans will show**
+### What the plans will show
 
 | Component | Expected change |
 | --- | --- |
@@ -39,4 +39,6 @@ Your configured `.tfvars` and backend `.hcl` files are Git-ignored and stay in p
 
 A plan that proposes to destroy or replace the cluster, the node group, the EFS file system or a persistent volume is not expected from this upgrade. Stop and investigate before applying it; the plugin's `review-plan` skill and the server's `review_plan` tool point these out.
 
-**What has been checked.** A new installation of v0.4.0 passes the full run described in the [testing record](testing-record.md). Upgrading an existing v0.3.0 installation in place has not yet been rehearsed end to end; the steps above come from the changes in this release and from the upstream projects' upgrade instructions. Apply them to non-production first.
+### What has been checked
+
+A new installation of v0.4.0 passes the full run described in the [testing record](testing-record.md). Upgrading an existing v0.3.0 installation in place has not yet been rehearsed end to end; the steps above come from the changes in this release and from the upstream projects' upgrade instructions. Apply them to non-production first.
