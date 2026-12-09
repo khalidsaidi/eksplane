@@ -1,0 +1,32 @@
+name: Refresh generated data
+
+# The MCP server's bundled data and the "what is proven" page name the versions the full run
+# uses. Dependency updates move those versions; this rewrites the generated files on main so
+# they never lag behind what is tested.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install python-hcl2 -e "mcp-server"
+      - run: python mcp-server/scripts/build_data.py
+      - name: Commit if anything changed
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -m "Refresh generated data after a version change"
+            git push
+          fi

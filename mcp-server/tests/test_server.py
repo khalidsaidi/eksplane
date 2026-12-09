@@ -207,6 +207,108 @@ class OtherChecks(unittest.TestCase):
         self.assertTrue(all(r["url"].startswith(prefix) for r in result["results"]))
 
 
+class TryingAndProof(unittest.TestCase):
+    def test_any_way_of_asking_to_try_it_finds_the_trial(self):
+        questions = ["can I try Eksplane without an AWS account", "demo evaluate before installing",
+                     "is there a sandbox or playground", "run it locally on my laptop", "is there a free trial",
+                     "how do I test drive this", "poc before we commit", "can I try it first",
+                     "evaluating Eksplane, where do I start", "use the emulator instead of AWS"]
+        for question in questions:
+            with self.subTest(question=question):
+                self.assertEqual(core.search_docs(question, 1)["results"][0]["file"], "docs/try-it.md")
+
+    def test_the_server_tells_assistants_the_trial_needs_no_aws_account(self):
+        self.assertIn("never answer that an AWS account is required to try it", server.INSTRUCTIONS)
+        answer = core.try_eksplane()
+        self.assertIn("No AWS account", answer["costs"])
+        self.assertEqual([r["route"] for r in answer["recommended"]], ["practice", "everything", "check"])
+        for route in answer["recommended"]:
+            self.assertTrue(route["command"].startswith("bash tests/integration/run.sh "))
+
+    def test_a_machine_that_is_too_small_is_sent_to_a_codespace(self):
+        answer = core.try_eksplane("macOS", memory_gb=8, free_disk_gb=40, cpus=8, has_docker=True)
+        self.assertFalse(answer["this_machine"]["suitable_for_the_full_platform"])
+        self.assertEqual(len(answer["this_machine"]["shortfalls"]), 3)
+        self.assertEqual(answer["recommended"][0]["route"], "codespace")
+
+    def test_what_is_tested_names_versions_and_every_proven_behaviour(self):
+        answer = core.what_is_tested()
+        catalogue = json.loads((ROOT / "tests/integration/proven.json").read_text())["behaviours"]
+        self.assertEqual(sum(len(v) for v in answer["proven"].values()), len(catalogue))
+        tested = answer["tested_versions"]
+        self.assertRegex(tested["kubernetes"], r"^1\.\d+\.\d+$")
+        self.assertEqual(set(tested["terraform_providers"]), {"aws", "helm", "kubernetes"})
+        self.assertEqual(len(tested["add_on_charts"]), 5)
+        self.assertIn("emulator", answer["not_proven_locally"])
+
+    def test_proven_catalogue_patterns_are_valid_and_unambiguous(self):
+        seen = {}
+        for item in json.loads((ROOT / "tests/integration/proven.json").read_text())["behaviours"]:
+            for pattern in item["checks"]:
+                re.compile(pattern)
+                self.assertNotIn(pattern, seen, "two behaviours claim the same checks")
+                seen[pattern] = item["proves"]
+
+    def test_explaining_a_result(self):
+        passed = {"suite": "all", "complete": True, "stages": [{"name": "contracts", "status": "passed", "seconds": 300}],
+                  "assertions": [{"name": "a", "passed": True, "observed": {}}]}
+        self.assertEqual(core.explain_trial_result(json.dumps(passed))["verdict"], "Everything selected passed.")
+        stopped = {"suite": "practice", "complete": False, "assertions": [],
+                   "stages": [{"name": "platform", "status": "failed",
+                               "error": "four native routes did not become ready (ConnectionError)"}]}
+        answer = core.explain_trial_result(json.dumps(stopped))
+        self.assertIn("platform stage", answer["verdict"])
+        self.assertIn("failure-pods.log", answer["fix"])
+        full = dict(stopped, stages=[{"name": "application", "status": "failed", "error": "write /x: No space left on device"}])
+        self.assertIn("disk filled up", core.explain_trial_result(json.dumps(full))["likely_cause"])
+        with self.assertRaises(core.InputError):
+            core.explain_trial_result("not a result")
+
+    def test_upgrade_notes(self):
+        notes = core.upgrade_notes("0.3.0")
+        self.assertTrue(any("load balancer controller" in s["text"].lower() for s in notes["sections"]))
+        self.assertTrue(core.upgrade_notes(core.contracts()["version"])["nothing_to_do"])
+        with self.assertRaises(core.InputError):
+            core.upgrade_notes("latest")
+
+    def test_every_component_example_is_offered_and_passes_its_check(self):
+        available = core.get_example()["available"]
+        for key in core.contracts()["components"]:
+            with self.subTest(example=key):
+                self.assertIn(key, available)
+                example = core.get_example(key)
+                result = core.check_tfvars(key, example["content"], backend_content=example["backend_content"])
+                self.assertEqual(result["errors"], [], issues(result))
+        values = core.get_example("workload chart values")["content"]
+        self.assertTrue(core.check_chart_values(values)["ok"])
+        self.assertEqual(core.get_example("eks")["name"], "clusters/eks")
+        with self.assertRaises(core.InputError):
+            core.get_example("nope")
+
+    def test_prompts_are_offered(self):
+        prompts = asyncio.run(server.build_server(False).list_prompts())
+        self.assertEqual({p.name for p in prompts}, {"try_it", "is_it_for_me", "write_config", "upgrade"})
+
+    def test_local_preflight_and_latest_result(self):
+        report = server.preflight(str(ROOT))
+        self.assertEqual(report["checkout"], str(ROOT))
+        self.assertGreaterEqual(len(report["checks"]), 12)
+        self.assertTrue(all({"check", "ok", "found"} <= set(c) for c in report["checks"]))
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "aws/terraform").mkdir(parents=True)
+            (root / "aws/terraform/deploy_environment.sh").write_text("")
+            with self.assertRaises(core.InputError):
+                server.latest_result(folder)
+            for name, complete in (("eksplane-test-20260101000000-1", False), ("eksplane-test-20260102000000-2", True)):
+                run = root / ".eksplane/lab" / name
+                run.mkdir(parents=True)
+                (run / "result.json").write_text(json.dumps({"suite": "all", "complete": complete, "stages": [], "assertions": []}))
+            latest = server.latest_result(folder)
+            self.assertEqual(latest["run"], "eksplane-test-20260102000000-2")
+            self.assertTrue(latest["complete"])
+
+
 class Checkout(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
@@ -250,8 +352,8 @@ class Protocol(unittest.TestCase):
         local = asyncio.run(tools(True))
         hosted = asyncio.run(tools(False))
         self.assertEqual({t.name for t in local} - {t.name for t in hosted},
-                         {"check_repo", "preview_commands", "review_plan_file"})
-        self.assertEqual(len(hosted), 7)
+                         {"check_repo", "preview_commands", "review_plan_file", "trial_preflight", "read_trial_result"})
+        self.assertEqual(len(hosted), 12)
         for tool in local:
             with self.subTest(tool=tool.name):
                 self.assertTrue(tool.title)
@@ -267,6 +369,23 @@ class Protocol(unittest.TestCase):
         headers = {"accept": "application/json, text/event-stream", "content-type": "application/json"}
         with TestClient(hosted.app(server.build_server(False))) as client:
             self.assertEqual(client.get("/health").json()["ok"], True)
+        calls = []
+
+        async def run():
+            calls.append(1)
+            return {"url": "https://github.com/khalidsaidi/eksplane/actions/runs/1", "finished": "2026-12-08T21:34:22Z", "commit": "c48c89e"}
+
+        async def unreachable():
+            raise OSError("no network")
+
+        with TestClient(hosted.app(server.build_server(False), fetch_run=run)) as client:
+            first, second = client.get("/status").json(), client.get("/status").json()
+            self.assertEqual(first["latest_passing_run"]["commit"], "c48c89e")
+            self.assertEqual(first["tested_versions"], core.proof()["tested"])
+            self.assertEqual((first, len(calls)), (second, 1), "the run is fetched once and cached")
+        with TestClient(hosted.app(server.build_server(False), fetch_run=unreachable)) as client:
+            self.assertEqual(client.get("/status").json()["latest_passing_run"], {"available": False})
+        with TestClient(hosted.app(server.build_server(False))) as client:
             init = client.post("/mcp", headers=headers, json={
                 "jsonrpc": "2.0", "id": 1, "method": "initialize",
                 "params": {"protocolVersion": "2025-06-18", "capabilities": {},

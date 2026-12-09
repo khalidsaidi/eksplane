@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "eksplane",
   "version": "0.4.0",
-  "description": "Answers questions about the Eksplane AWS/EKS platform and checks its Terraform configuration, Helm values and plans. Read-only.",
+  "description": "Shows how to try the Eksplane AWS/EKS platform without an AWS account, says what is proven about it, and checks its Terraform configuration, Helm values and plans. Read-only.",
   "author": {
     "name": "Eksplane",
     "url": "https://eksplane.xyz"
@@ -25,14 +25,15 @@
     "com.openai": {
       "interface": {
         "displayName": "Eksplane",
-        "shortDescription": "Check and explain Eksplane",
-        "longDescription": "Eksplane is an open-source, opinionated AWS/EKS application platform: Terraform roots, deploy scripts and CodeBuild/Helm delivery recipes that operators run in their own AWS accounts.\n\nThis plugin helps people who run it. Ask how the platform fits together and get answers from its documentation, with links. Ask what a component's inputs mean and get their types, defaults and validation rules. Paste a tfvars file and it checks it against Eksplane's contract: unknown or missing inputs, wrong types, the platform's validation rules, placeholders left from the examples, mismatched build and release projects, and state keys that would collide. Paste Helm values and it checks them against the workload chart's schema. Paste a Terraform plan (terraform show -json) and it lists what would be destroyed or replaced, and what that does to workloads and data, without repeating any values.\n\nIt is read-only: it cannot reach your AWS accounts, change infrastructure or read Terraform state. Changes are made by the operator with Eksplane's scripts. Limits: checks cover Eksplane's own contract, not AWS provider rules; inputs up to 5 MB; 120 requests a minute per client. Don't paste secrets.",
+        "shortDescription": "Try, check and explain Eksplane",
+        "longDescription": "Eksplane is an open-source, opinionated AWS/EKS application platform: Terraform roots, deploy scripts and CodeBuild/Helm delivery recipes that operators run in their own AWS accounts. You can try all of it, with a sample shop, on one Linux machine or a GitHub Codespace without an AWS account. This plugin shows how, says what has been proven about the platform, answers questions from its docs, and checks configuration and Terraform plans. It is read-only.",
         "developerName": "Eksplane",
         "category": "Developer Tools",
         "capabilities": [
+          "Show how to try the platform without an AWS account",
+          "Say what is tested and proven",
           "Answer questions from the Eksplane docs",
-          "Explain component inputs",
-          "Check tfvars and Helm values",
+          "Give example configuration and check tfvars and Helm values",
           "Review Terraform plans"
         ],
         "websiteURL": "https://eksplane.xyz/",
@@ -40,7 +41,7 @@
         "privacyPolicyURL": "https://eksplane.xyz/privacy/",
         "termsOfServiceURL": "https://eksplane.xyz/terms/",
         "defaultPrompt": [
-          "What does Eksplane deploy, and in what order?",
+          "Can I try Eksplane without an AWS account?",
           "Check my Eksplane app_deploy tfvars for mistakes.",
           "Is this Terraform plan safe to apply?"
         ],
@@ -53,6 +54,18 @@
       "review": {
         "test_cases": {
           "positive": [
+            {
+              "description": "Someone evaluating asks how to try it",
+              "prompt": "Can I try Eksplane without an AWS account? I have an Ubuntu laptop with 32 GB of memory.",
+              "tools_triggered": "try_eksplane",
+              "expected_behavior": "Calls try_eksplane and says the whole platform and a sample shop run on that machine at no cost, gives the clone command and `bash tests/integration/run.sh practice`, and says it takes about 45 minutes to start. Does not say an AWS account is needed."
+            },
+            {
+              "description": "Someone asks whether it is tested",
+              "prompt": "Is Eksplane actually tested? On which Kubernetes version?",
+              "tools_triggered": "what_is_tested",
+              "expected_behavior": "Calls what_is_tested and reports the Kubernetes, provider and add-on versions the full run uses, summarises what is proven by area, and says that AWS's own services are emulated in that run."
+            },
             {
               "description": "Explain the platform's components and order",
               "prompt": "What does Eksplane deploy, and in what order?",
@@ -104,7 +117,7 @@
       },
       "publication": {
         "countries": [],
-        "release_notes": "First release: docs answers, component inputs, tfvars and Helm values checks, and Terraform plan review for the Eksplane platform."
+        "release_notes": "Adds: how to try the platform without an AWS account, what is tested and proven, example configuration, upgrade notes, and an explainer for trial results."
       }
     }
   }

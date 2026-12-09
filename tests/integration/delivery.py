@@ -216,7 +216,8 @@ class Delivery:
                     raise AssertionError('Receipt does not identify the requested image')
                 record['artifact'] = {'sha256': hashlib.sha256(artifact).hexdigest(), 'receipt': receipt}
                 record['manifest_digest'] = self.digest(settings['IMAGE_REPOSITORY'].split('/', 1)[1], settings['IMAGE_TAG'])
-            if (source / 'image.json').read_text() != 'application-owned file\n':
+            # The sample application carries a file a build must not rewrite; other applications have no such file.
+            if origin == self.source and (source / 'image.json').read_text() != 'application-owned file\n':
                 raise AssertionError('Build changed the application-owned image.json')
             record['status'] = 'passed'
         except Exception as error:

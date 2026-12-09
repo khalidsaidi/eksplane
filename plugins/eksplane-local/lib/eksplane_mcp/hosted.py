@@ -171,10 +171,40 @@ class NoStream:
         return await self.app(scope, receive, send)
 
 
-def app(server, limit=RATE_LIMIT, usage_stream=None, posthog=None):
+RUNS = "https://api.github.com/repos/khalidsaidi/eksplane/actions/workflows/lab.yml/runs?branch=main&status=success&per_page=1"
+
+
+async def latest_passing_run():
+    """The newest full run that passed on main, from GitHub's public API. No user data is involved."""
+    import httpx
+
+    async with httpx.AsyncClient(timeout=6) as client:
+        response = await client.get(RUNS, headers={"accept": "application/vnd.github+json", "user-agent": "eksplane-status"})
+    response.raise_for_status()
+    run = response.json()["workflow_runs"][0]
+    return {"url": run["html_url"], "finished": run["updated_at"], "commit": run["head_sha"][:7]}
+
+
+def app(server, limit=RATE_LIMIT, usage_stream=None, posthog=None, fetch_run=latest_passing_run):
     @server.custom_route("/health", methods=["GET"])
     async def health(request):
         return JSONResponse({"ok": True, "version": core.contracts()["version"]})
+
+    cached = {"at": 0.0, "run": None}
+
+    @server.custom_route("/status", methods=["GET"])
+    async def status(request):
+        """What the site's proof page shows: the release, the versions under test, and the last passing run."""
+        if time.monotonic() - cached["at"] > 600 or cached["run"] is None:
+            try:
+                cached["run"] = dict(await fetch_run(), available=True)
+            except Exception:  # GitHub unreachable or rate-limited: the page links to the runs instead
+                cached["run"] = cached["run"] or {"available": False}
+            cached["at"] = time.monotonic()
+        return JSONResponse({"release": core.contracts()["version"], "tested_versions": core.proof()["tested"],
+                             "latest_passing_run": cached["run"],
+                             "all_runs": core.REPO + "/actions/workflows/lab.yml?query=branch%3Amain+is%3Asuccess"},
+                            headers={"cache-control": "public, max-age=300"})
 
     application = server.streamable_http_app(stateless_http=True, json_response=True, host="0.0.0.0",
                                              max_request_body_size=core.MAX_INPUT_BYTES + 512 * 1024)

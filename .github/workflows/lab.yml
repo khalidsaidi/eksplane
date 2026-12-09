@@ -8,6 +8,14 @@ on:
       - "aws/terraform/**"
       - "tests/integration/**"
       - ".github/workflows/lab.yml"
+  # Also on main, so the badge and the latest passing run always describe what is released.
+  push:
+    branches: [main]
+    paths:
+      - "aws/terraform/**"
+      - "tests/integration/**"
+      - "deployment/**"
+      - ".github/workflows/lab.yml"
   workflow_dispatch:
 
 concurrency:

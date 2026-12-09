@@ -1,6 +1,6 @@
 {
   "name": "eksplane-local",
-  "description": "Local tools for an Eksplane checkout: checks every config file and the links between them, previews deploy commands, reviews saved plan files, and a Claude Code guard that blocks raw terraform apply/destroy, state surgery, production --execute and reading private keys.",
+  "description": "Local tools for an Eksplane checkout: says whether the no-AWS practice installation can run on this machine and explains its runs, checks every config file and the links between them, previews deploy commands, reviews saved plan files, and a Claude Code guard that blocks raw terraform apply/destroy, state surgery, production --execute and reading private keys, SSH keys or AWS credentials.",
   "version": "0.4.0",
   "author": {
     "name": "Eksplane",

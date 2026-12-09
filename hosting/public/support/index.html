@@ -11,11 +11,14 @@
 <body>
   <header><div class="wrap">
     <img src="/icon-192.png" alt=""><a class="name" href="/">Eksplane</a>
-    <nav><a href="https://github.com/khalidsaidi/eksplane">GitHub</a><a href="/support/">Support</a></nav>
+    <nav><a href="/try/">Try it</a><a href="/proof/">What is proven</a><a href="https://github.com/khalidsaidi/eksplane">GitHub</a><a href="/support/">Support</a></nav>
   </div></header>
   <main><div class="wrap">
     <h1>Support</h1>
     <p class="lead">Questions, bugs and requests go to <a href="https://github.com/khalidsaidi/eksplane/issues">GitHub issues</a>. Please don't post account IDs, secrets or configuration values there.</p>
+
+    <h2>Try it first</h2>
+    <p><a href="/try/">Run the whole platform without an AWS account</a>, on a Linux machine or in a GitHub Codespace. If a run stops, paste its <code>result.json</code> to the <code>explain_trial_result</code> tool, or open an issue with it.</p>
 
     <h2>Install the platform</h2>
     <p>Follow <a href="https://github.com/khalidsaidi/eksplane/blob/main/docs/getting-started.md">the getting-started guide</a>: AWS prerequisites, network, private cluster, your application and its first release.</p>
@@ -31,6 +34,11 @@
       <tr><td><code>check_chart_values</code></td><td>Checks workload chart values against the chart's schema</td></tr>
       <tr><td><code>review_plan</code></td><td>Flags destroys and replacements in a Terraform plan, without returning values</td></tr>
       <tr><td><code>release_info</code></td><td>The current release and its requirements</td></tr>
+      <tr><td><code>try_eksplane</code></td><td>How to run the whole platform on your machine or a Codespace without an AWS account</td></tr>
+      <tr><td><code>what_is_tested</code></td><td>The versions under test and what the checks prove, in plain words</td></tr>
+      <tr><td><code>explain_trial_result</code></td><td>Reads a trial run's result: where it stopped, the likely cause and the fix</td></tr>
+      <tr><td><code>upgrade_notes</code></td><td>What to do to an existing installation to reach the current release</td></tr>
+      <tr><td><code>get_example</code></td><td>A starting configuration file for each component and the application examples</td></tr>
     </table>
     <p><strong>Claude Code:</strong></p>
     <pre><code>claude mcp add --transport http eksplane https://eksplane.xyz/mcp</code></pre>

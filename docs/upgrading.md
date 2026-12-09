@@ -4,6 +4,10 @@ Each release is installed from scratch and checked end to end before it is publi
 
 Upgrade one cluster class at a time, non-production first. Take the cluster components in their apply order (`network`, `security`, `eks`, `storage`, `eks_addons`), then the environment components. For every component, preview and read the plan before you apply it; the [deploy scripts](../aws/terraform/README.md) print the exact commands without `--execute`.
 
+## From v0.4.0 to v0.5.0
+
+Nothing to do for an installation on AWS. v0.5.0 adds the practice installation, the proof pages and new assistant tools; it does not change the platform's resources, providers or add-on versions.
+
 ## From v0.3.0 to v0.4.0
 
 **What you gain.** Current providers and add-ons, examples set to a Kubernetes version in standard support (1.37), and configuration checks that refuse cluster settings AWS would reject.

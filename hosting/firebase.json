@@ -69,6 +69,13 @@
         }
       },
       {
+        "source": "/status",
+        "run": {
+          "serviceId": "eksplane-mcp",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "/health",
         "run": {
           "serviceId": "eksplane-mcp",

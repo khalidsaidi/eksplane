@@ -330,6 +330,11 @@ def main():
         for name in REQUIRED[suite]:
             lab.stage(name, SCENARIOS[name])
         summary = json.loads((RESULTS / 'result.json').read_text())
+        if suite == 'all':
+            # Every check must be described in plain words, and every described behaviour exercised.
+            import proven
+            summary['proven'] = [{key: row[key] for key in ('area', 'proves', 'ran', 'passed')}
+                                 for row in proven.verify_complete(lab.assertions)]
         summary['complete'] = True
         (RESULTS / 'result.json').write_text(json.dumps(summary, indent=2) + '\n')
         print('All selected scenarios passed. Results: ' + str(RESULTS / 'result.json'))

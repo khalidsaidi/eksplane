@@ -37,7 +37,11 @@ const RULES = [
   [String.raw`\bcreate_vpn_certificat\.sh\b`,
     "Generating and importing VPN certificates changes operator access. The operator must run it."],
 ].map(([pattern, reason]) => [new RegExp(pattern), reason]);
-const SECRET_FILE = /(\.pem|\.key|\.ovpn|\.p12|\.pfx|vpn_client_info\.txt)\b/;
+// Key material by extension anywhere on the machine, plus the well-known files that have none:
+// SSH private keys and the AWS credentials file.
+const SECRET_FILE = /(\.pem|\.key|\.ovpn|\.p12|\.pfx|vpn_client_info\.txt)\b|(^|[\/\s'"=])id_(rsa|dsa|ecdsa|ed25519)(?!\.pub)(?![\w.-])|\.aws\/credentials\b/;
+// Commands sent into the practice environment act only on its emulator and local cluster.
+const PRACTICE = /^\s*(bash\s+)?(\.\/)?tests\/integration\/run\.sh\s+shell\b/;
 const READERS = /\b(cat|less|more|head|tail|bat|nl|xxd|od|strings|base64|cp|scp|rsync|curl|grep|awk|sed)\b/;
 const SECRET_REASON = "This file holds private keys or VPN credentials. Ask the operator for what you need.";
 
@@ -57,9 +61,10 @@ export function decide(event) {
   if (!insideCheckout(event.cwd)) return null;
   if (tool === "Read") return SECRET_FILE.test(String(input.file_path || "")) ? SECRET_REASON : null;
   if (tool !== "Bash") return null;
-  const command = String(input.command || "");
+  const segments = String(input.command || "").split(/[;&|]+/);
+  const command = segments.filter((segment) => !PRACTICE.test(segment)).join(" ; ");
   for (const [pattern, reason] of RULES) if (pattern.test(command)) return reason;
-  for (const segment of command.split(/[;&|]+/)) {
+  for (const segment of segments) {
     if (READERS.test(segment) && SECRET_FILE.test(segment)) return SECRET_REASON;
   }
   return null;

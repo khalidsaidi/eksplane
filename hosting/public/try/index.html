@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Try Eksplane without an AWS account</title>
+  <meta name="description" content="Install the whole Eksplane platform and a sample shop on one Linux machine or a GitHub Codespace, at no cost, and use it: open the shop, practise a deploy, release your own application.">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header><div class="wrap">
+    <img src="/icon-192.png" alt=""><a class="name" href="/">Eksplane</a>
+    <nav><a href="/try/">Try it</a><a href="/proof/">What is proven</a><a href="https://github.com/khalidsaidi/eksplane">GitHub</a><a href="/support/">Support</a></nav>
+  </div></header>
+  <main><div class="wrap">
+    <h1>Try it without an AWS account.</h1>
+    <p class="lead">One command installs the whole platform on a Linux machine or in a GitHub Codespace: a private cluster with its add-ons, a dev and a staging environment, build and release pipelines, and a five-service sample shop taking orders. Nothing is created in AWS and nothing is billed.</p>
+    <pre><code>git clone https://github.com/khalidsaidi/eksplane.git &amp;&amp; cd eksplane
+bash tests/integration/run.sh practice</code></pre>
+    <p><video controls preload="metadata" poster="/media/shop-home.png" style="width:100%;border:1px solid var(--line);border-radius:12px"><source src="/media/shop-purchase.webm" type="video/webm"></video></p>
+    <p class="note">The sample shop on a practice installation: browsing, adding to the cart and placing an order. The shop is AWS's open-source Retail Store sample application.</p>
+
+    <h2>Pick a way in</h2>
+    <table>
+      <tr><th>You want to</th><th>Run</th><th>Takes</th></tr>
+      <tr><td>Check the configuration, Terraform and charts</td><td><code>bash tests/integration/run.sh contracts</code></td><td>about 10 minutes; needs only Docker</td></tr>
+      <tr><td>Use the platform yourself</td><td><code>bash tests/integration/run.sh practice</code></td><td>about 45 minutes to start, then it stays up</td></tr>
+      <tr><td>See every check pass, start to finish</td><td><code>bash tests/integration/run.sh all</code></td><td>about 70 minutes</td></tr>
+    </table>
+    <p>The machine: Linux x86-64 (WSL2 works) with Docker, 4 CPUs, 16 GiB of memory and 70 GiB of free disk. No suitable machine? Open the repository in a GitHub Codespace with a 4-core machine; it prepares itself, and the same commands work in its terminal.</p>
+
+    <h2>What you can do in it</h2>
+    <div class="cards">
+      <div class="card"><h3>Open the shop</h3><p>dev and staging answer on your machine. Place an order; it is stored in that environment's database.</p></div>
+      <div class="card"><h3>Step in as the operator</h3><p>A shell with the AWS CLI, kubectl, Helm and the deploy scripts, already pointed at the installation.</p></div>
+      <div class="card"><h3>Practise a change</h3><p>Edit an environment's configuration, preview it and apply it with the same scripts you would use on AWS. Run builds and releases.</p></div>
+      <div class="card"><h3>Release your own application</h3><p>Point it at a folder with a Dockerfile. It adds the build and release projects, builds the image, releases it and serves it.</p></div>
+    </div>
+    <pre><code>bash tests/integration/run.sh practice ~/code/myapp
+bash tests/integration/run.sh shell -- eksplane-lab onboard myapp --port 8080
+bash tests/integration/run.sh shell -- eksplane-lab open dev service/myapp</code></pre>
+
+    <h2>What is real</h2>
+    <p>Kubernetes, the controllers, the builds, the Helm releases and the application are real. AWS's own services are answered by an emulator, so limits, quotas, managed load balancers and IAM enforcement by AWS itself are not exercised. <a href="/proof/">What is proven</a> lists what the same installation checks before every change.</p>
+    <div class="cta">
+      <a class="button primary" href="https://github.com/khalidsaidi/eksplane/blob/main/docs/try-it.md">The full guide</a>
+      <a class="button secondary" href="https://github.com/khalidsaidi/eksplane/blob/main/docs/getting-started.md">Install it on AWS</a>
+    </div>
+  </div></main>
+  <footer><div class="wrap">Eksplane is open source under the Apache 2.0 license. · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a> · <a href="/support/">Support</a></div></footer>
+  <script src="/analytics.js" defer></script>
+</body>
+</html>
