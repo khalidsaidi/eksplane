@@ -25,7 +25,7 @@
     "com.openai": {
       "interface": {
         "displayName": "Eksplane",
-        "shortDescription": "Try, check and explain Eksplane",
+        "shortDescription": "Try and check Eksplane",
         "longDescription": "Eksplane is an open-source, opinionated AWS/EKS application platform: Terraform roots, deploy scripts and CodeBuild/Helm delivery recipes that operators run in their own AWS accounts. You can try all of it, with a sample shop, on one Linux machine or a GitHub Codespace without an AWS account. This plugin shows how, says what has been proven about the platform, answers questions from its docs, and checks configuration and Terraform plans. It is read-only.",
         "developerName": "Eksplane",
         "category": "Developer Tools",
