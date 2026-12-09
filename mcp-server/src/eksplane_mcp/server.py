@@ -64,7 +64,7 @@ def build_server(local: bool) -> MCPServer:
         log_level="INFO" if local else "WARNING",  # hosted: never log request contents
         name="eksplane",
         title="Eksplane",
-        description="Docs, configuration checks and plan review for the Eksplane AWS/EKS platform.",
+        description="How to try the Eksplane AWS/EKS platform without an AWS account, what is proven about it, its docs, and checks for configuration and Terraform plans.",
         instructions=INSTRUCTIONS + (LOCAL_INSTRUCTIONS if local else HOSTED_NOTE),
         website_url="https://eksplane.xyz",
         version=core.contracts()["version"],

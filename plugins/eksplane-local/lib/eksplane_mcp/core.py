@@ -553,7 +553,10 @@ def release_info():
             "releases": data["repository"] + "/releases",
             "clone": f"git clone --branch v{data['version']} --depth 1 {data['repository']}.git",
             "requirements": data["requirements"],
-            "getting_started": f"{data['repository']}/blob/v{data['version']}/docs/getting-started.md"}
+            "getting_started": f"{data['repository']}/blob/v{data['version']}/docs/getting-started.md",
+            "try_without_aws": f"{data['repository']}/blob/v{data['version']}/docs/try-it.md",
+            "upgrading": f"{data['repository']}/blob/v{data['version']}/docs/upgrading.md",
+            "changes": f"{data['repository']}/blob/v{data['version']}/CHANGELOG.md"}
 
 
 # --- trying it, what is proven, upgrading ---------------------------------------------------------
