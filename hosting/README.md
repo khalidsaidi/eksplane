@@ -12,6 +12,17 @@ gcloud run deploy eksplane-mcp --source mcp-server --project eksplane-prod-fb7c7
 
 Redeploy the server after each release so its bundled docs and contracts match the tagged version.
 
+## Releasing
+
+A release is one script, in two halves:
+
+```bash
+hosting/release.sh prepare 0.5.0   # on a branch: sets every version pin, rebuilds bundled data, runs the checks
+hosting/release.sh publish         # on main after that branch merged: tag, GitHub release, server, site, registry, live checks
+```
+
+Write the `## v0.5.0` section of `CHANGELOG.md` first; it becomes the release notes. `hosting/set_version.py --check` lists every place a version is pinned and fails when they disagree; the test suite runs it, so a stale pin cannot merge.
+
 DNS (registrar: GoDaddy): `eksplane.xyz` A `199.36.158.100` and TXT `hosting-site=eksplane-prod-fb7c7f`; `www` CNAME `eksplane-prod-fb7c7f.web.app` (redirects to the apex).
 
 Tool use: `hosting/usage.sh [days]` counts connections and tool calls by day, tool and client from the server's `mcp_usage` log lines, which hold no IPs or inputs.

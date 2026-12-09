@@ -6,7 +6,7 @@ Eksplane delivers one opinionated AWS/EKS system for running applications: a two
 
 The same Terraform roots, scripts and delivery recipes serve every environment. Configuration selects the cluster, region, environment settings and requested resources. Trusted operators use those inputs to provision and operate the system.
 
-**[Get started: install the platform and deploy your application](docs/getting-started.md)** · [Releases](https://github.com/khalidsaidi/eksplane/releases) · [Apache-2.0 license](LICENSE)
+**[Get started: install the platform and deploy your application](docs/getting-started.md)** · [What changed](CHANGELOG.md) · [Upgrading](docs/upgrading.md) · [Releases](https://github.com/khalidsaidi/eksplane/releases) · [Apache-2.0 license](LICENSE)
 
 ## One system, environments defined by configuration
 

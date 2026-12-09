@@ -98,10 +98,14 @@ def search_docs(query, limit=5):
             if not tf:  # simple stems: "nodes" ~ "node", "configure" ~ "configuration"
                 tf = 0.5 * sum(1 for t in heading + text if len(word) >= 5 and t.startswith(word[:5]))
             score += idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * length / average)) if tf else 0
+            if word in heading:  # a section named for the thing asked about outranks one that mentions it
+                score += 0.5 * idf
         if score:
             scored.append((score, section))
     scored.sort(key=lambda item: -item[0])
-    base = contracts()["repository"] + "/blob/v" + contracts()["version"] + "/"
+    # The bundled text is built from the main branch, which can be ahead of the last tag;
+    # a tag link would then show different text, or 404 for a page added since.
+    base = contracts()["repository"] + "/blob/main/"
     return {"query": query, "results": [
         {"file": s["file"], "heading": s["heading"], "url": base + s["file"],
          "text": s["text"] if len(s["text"]) <= 2500 else s["text"][:2500] + " …"}

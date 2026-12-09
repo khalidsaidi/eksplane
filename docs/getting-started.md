@@ -27,7 +27,7 @@ Use an AWS identity authorized to provision the resources listed in [Terraform c
 Install Git, Bash, Terraform 1.7+, AWS CLI v2, kubectl compatible with your chosen EKS version, jq and Helm 3.12+. The machine running cluster and environment operations needs connectivity to the private EKS endpoint; this guide uses the bastion created by the network component.
 
 ```bash
-git clone --branch v0.3.0 --depth 1 https://github.com/khalidsaidi/eksplane.git
+git clone --branch v0.4.0 --depth 1 https://github.com/khalidsaidi/eksplane.git
 cd eksplane
 export AWS_REGION=us-west-2
 aws sts get-caller-identity
@@ -96,7 +96,7 @@ Review the Terraform plan and confirm the apply. Locate the `non-prod-bastion` i
 
 ## 3. Provision the private cluster
 
-On the bastion, install the operator tools, clone the same `v0.3.0` checkout, and configure the authorized AWS identity. Securely transfer the configured `.tfvars` and backend `.hcl` pairs, or recreate the same values there. These files are Git-ignored: cloning alone does not supply them. Do not copy Terraform's `.terraform` directories or workstation credential files.
+On the bastion, install the operator tools, clone the same `v0.4.0` checkout, and configure the authorized AWS identity. Securely transfer the configured `.tfvars` and backend `.hcl` pairs, or recreate the same values there. These files are Git-ignored: cloning alone does not supply them. Do not copy Terraform's `.terraform` directories or workstation credential files.
 
 From the bastion's Eksplane checkout:
 

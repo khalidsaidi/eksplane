@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -34,9 +35,22 @@ class BundledData(unittest.TestCase):
                 for rule in variable["validations"]:
                     self.assertIn(rule["condition"], core.VALIDATIONS, f"{key}.{name}: port this validation")
 
-    def test_version_matches_the_latest_release_docs(self):
-        version = core.contracts()["version"]
-        self.assertIn(f"--branch v{version} ", (ROOT / "docs/getting-started.md").read_text())
+    def test_every_version_pin_names_the_same_release(self):
+        run = subprocess.run([sys.executable, str(ROOT / "hosting/set_version.py"), "--check"],
+                             capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertIn(f"--branch v{core.contracts()['version']} ", (ROOT / "docs/getting-started.md").read_text())
+
+    def test_relative_links_in_user_facing_pages_exist(self):
+        pages = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md")), *sorted(ROOT.glob("plugins/*/README.md")),
+                 ROOT / "mcp-server/README.md", ROOT / "tests/integration/README.md", ROOT / "aws/terraform/README.md",
+                 ROOT / "deployment/README.md", ROOT / "hosting/README.md", *sorted(ROOT.glob("plugins/*/skills/*/SKILL.md"))]
+        for page in pages:
+            for target in re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", page.read_text()):
+                if re.match(r"[a-z]+:", target):
+                    continue
+                with self.subTest(page=str(page.relative_to(ROOT)), link=target):
+                    self.assertTrue((page.parent / target).exists(), "broken relative link")
 
 
 class TfvarsChecks(unittest.TestCase):
@@ -182,10 +196,15 @@ class OtherChecks(unittest.TestCase):
         with self.assertRaises(core.InputError):
             core.search_docs("how do I")
 
-    def test_docs_search_links_to_the_release(self):
+    def test_docs_search_links_resolve(self):
         result = core.search_docs("bastion kubeconfig")
         self.assertTrue(result["results"])
-        self.assertTrue(all(r["url"].startswith("https://github.com/khalidsaidi/eksplane/blob/v") for r in result["results"]))
+        prefix = "https://github.com/khalidsaidi/eksplane/blob/main/"
+        for section in core.docs():
+            with self.subTest(file=section["file"], heading=section["heading"]):
+                url = prefix + section["file"]
+                self.assertTrue((ROOT / section["file"]).is_file(), url + " does not exist")
+        self.assertTrue(all(r["url"].startswith(prefix) for r in result["results"]))
 
 
 class Checkout(unittest.TestCase):
