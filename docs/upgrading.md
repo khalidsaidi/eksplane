@@ -1,6 +1,6 @@
 # Upgrading Eksplane
 
-Each release is installed from scratch and checked end to end before it is published: the whole platform, two environments and a sample application, on the Kubernetes version the examples use. This page covers what the release notes cannot show in a diff: what to do to an installation that already exists.
+Each release is installed from scratch and checked end to end before it is published: the whole platform, two environments and a sample application, on the Kubernetes version the examples use. From v0.5.0 on, the upgrade itself is rehearsed on every change: the previous release is installed with the sample shop, the new code is applied over it with the steps on this page, every component's plan is reviewed for destroyed or replaced resources, and the shop, its orders and its storage must come through. This page covers what to do to an installation that already exists.
 
 Upgrade one cluster class at a time, non-production first. Take the cluster components in their apply order (`network`, `security`, `eks`, `storage`, `eks_addons`), then the environment components. For every component, preview and read the plan before you apply it; the [deploy scripts](../aws/terraform/README.md) print the exact commands without `--execute`.
 

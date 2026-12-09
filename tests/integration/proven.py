@@ -29,9 +29,11 @@ def describe(assertions):
     return rows, problems
 
 
-def verify_complete(assertions):
+def verify_complete(assertions, suite='all'):
+    """Every check described once, and every behaviour that belongs to this suite exercised."""
     rows, problems = describe(assertions)
-    problems += ['nothing exercised: ' + row['proves'] for row in rows if not row['ran']]
+    problems += ['nothing exercised: ' + row['proves'] for row in rows
+                 if not row['ran'] and row.get('suite', 'all') == suite]
     if problems:
         raise AssertionError('tests/integration/proven.json is out of step with the run:\n  ' + '\n  '.join(problems))
-    return rows
+    return [row for row in rows if row['ran']]

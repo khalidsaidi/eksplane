@@ -130,11 +130,15 @@ SCENARIOS = {
     'cache': call('cache_cases'),
     'lifecycle': call('lifecycle_cases'),
     'onboarding': call('onboarding_cases'),
+    'previous': lambda lab: importlib.import_module('upgrade_cases').previous(lab),
+    'upgrade': call('upgrade_cases'),
 }
 ALL = ['contracts', 'bootstrap', 'platform', 'application', 'tools', 'events', 'failures', 'storage', 'identity', 'traffic', 'cache', 'lifecycle', 'onboarding']
 REQUIRED = {'all': ALL, 'contracts': ['contracts'], 'platform': ['bootstrap', 'platform']}
 # The practice environment: the platform and the sample shop, left running to step into.
 REQUIRED['practice'] = ['bootstrap', 'platform', 'application']
+# An in-place upgrade: the previous release installed with the shop, then this checkout applied over it.
+REQUIRED['upgrade'] = ['previous', 'bootstrap', 'platform', 'application', 'upgrade']
 for name in ['application', 'tools', 'events', 'failures', 'storage', 'identity', 'traffic', 'cache', 'lifecycle', 'onboarding']:
     REQUIRED[name] = ['bootstrap', 'platform']
     if name in ['tools', 'events', 'failures', 'traffic', 'lifecycle', 'onboarding']:

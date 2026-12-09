@@ -91,6 +91,10 @@
   {
    "area": "Your own application",
    "proves": "An application the platform has never seen goes from a folder to a served page through the same build and release projects, without disturbing what is running."
+  },
+  {
+   "area": "Upgrading",
+   "proves": "An installation of the previous release is upgraded in place to this one: every component's plan is reviewed and destroys or replaces nothing, the documented steps are enough, and the shop, its orders and its storage come through."
   }
  ],
  "stood_in": "AWS's services are answered by an emulator and local adapters. Kubernetes, the controllers, the builds, the Helm releases and the application are real. See tests/integration/README.md for the limits.",

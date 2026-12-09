@@ -192,7 +192,8 @@ the code and results:
   tag lookup, load-balancer hostname format and CodeBuild ARN deletion. It also
   keeps role attachments of AWS managed policies that the emulator's catalog
   omits, such as `AmazonEKSVPCResourceController`, and reports the cluster's
-  OIDC issuer on the regional EKS hostname.
+  OIDC issuer, and the IAM OIDC provider created from it, on the regional EKS
+  hostname instead of the emulator's own address.
 - EKS's managed control plane/compute is replaced by Kind. The initial Terraform
   providers use a generated lab credential; the signed-token tests separately
   exercise the real authentication integration.

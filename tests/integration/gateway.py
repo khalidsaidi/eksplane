@@ -151,6 +151,14 @@ def start_gateway(lab):
                 if corrected != payload:
                     payload = corrected
                     record('DescribeCluster', normalization='request-address OIDC issuer to regional EKS hostname')
+            if service == 'iam' and status == 200 and b'<Url>' in payload:
+                # The emulator stores an EKS OIDC provider under its own address and returns that
+                # as the provider's URL. IAM returns the URL it was created with; without this,
+                # every later plan proposes to replace the provider.
+                corrected = re.sub(rb'<Url>[^<]*?/id/', f'<Url>oidc.eks.{REGION}.amazonaws.com/id/'.encode(), payload)
+                if corrected != payload:
+                    payload = corrected
+                    record('GetOpenIDConnectProvider', normalization='emulator-address provider URL to the URL it was created with')
             if service == 'elasticfilesystem':
                 if self.command == 'POST' and self.path.endswith('/mount-targets') and status < 300:
                     created = json.loads(payload)
