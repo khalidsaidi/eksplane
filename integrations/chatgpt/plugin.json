@@ -67,18 +67,6 @@
               "expected_behavior": "Calls what_is_tested and reports the Kubernetes, provider and add-on versions the full run uses, summarises what is proven by area, and says that AWS's own services are emulated in that run."
             },
             {
-              "description": "Explain the platform's components and order",
-              "prompt": "What does Eksplane deploy, and in what order?",
-              "tools_triggered": "list_components",
-              "expected_behavior": "Calls list_components and lists the five cluster components in apply order (network, security, eks, storage, eks_addons) followed by the four environment components (app_deploy, aws_deploy, eventbridge, storage), with one line on what each creates."
-            },
-            {
-              "description": "Explain an input and its validation rule",
-              "prompt": "In Eksplane's network component, what are the rules for availability_zones and is it required?",
-              "tools_triggered": "describe_inputs",
-              "expected_behavior": "Calls describe_inputs for clusters/network and says availability_zones is a required list that must contain exactly two distinct availability zones."
-            },
-            {
               "description": "Check a pasted tfvars file",
               "prompt": "Check this Eksplane clusters/network tfvars:\naws_region = \"us-east-1\"\ncluster_environment = \"non-prod\"\navailability_zones = [\"us-east-1a\", \"us-east-1b\", \"us-east-1c\"]\nbastion_key_name = \"REPLACE_WITH_BASTION_KEY_NAME\"",
               "tools_triggered": "check_tfvars",
