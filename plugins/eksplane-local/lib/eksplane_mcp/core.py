@@ -37,6 +37,16 @@ def docs():
     return json.loads(resources.files("eksplane_mcp").joinpath("data/docs.json").read_text())
 
 
+@lru_cache(maxsize=None)
+def proof():
+    return json.loads(resources.files("eksplane_mcp").joinpath("data/proof.json").read_text())
+
+
+@lru_cache(maxsize=None)
+def examples():
+    return json.loads(resources.files("eksplane_mcp").joinpath("data/examples.json").read_text())
+
+
 class InputError(ValueError):
     """The caller supplied something that cannot be checked."""
 
@@ -66,6 +76,10 @@ STOPWORDS = set("""a an and are as at be by can do does for from get how i in in
 should the this to use using what when where which who why will with you your eksplane""".split())
 
 
+TRY_WORDS = {"try", "trial", "demo", "evaluate", "evaluating", "evaluation", "sandbox", "playground", "locally",
+             "local", "laptop", "free", "test-drive", "preview", "poc", "prototype", "experiment", "practice", "emulator"}
+
+
 def _terms(text):
     return [w for w in re.findall(r"[a-z0-9_.-]+", text.lower()) if len(w) > 1 and w not in STOPWORDS]
 
@@ -83,6 +97,12 @@ def _doc_index():
 
 def search_docs(query, limit=5):
     words = list(dict.fromkeys(_terms(query)))
+    lowered = query.lower()
+    trying = (any(word in TRY_WORDS for word in words) or "test drive" in lowered or "try it" in lowered
+              or "without" in lowered and "account" in words)
+    if trying:
+        # Someone asking how to see it work before committing; the pages say "try" and "practice".
+        words = list(dict.fromkeys(words + ["try", "practice"]))
     if not words:
         raise InputError("Give a few words to search for.")
     sections, counted, frequency = _doc_index()
@@ -100,6 +120,8 @@ def search_docs(query, limit=5):
             score += idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * length / average)) if tf else 0
             if word in heading:  # a section named for the thing asked about outranks one that mentions it
                 score += 0.5 * idf
+        if score and trying and section["file"] == "docs/try-it.md":
+            score *= 2  # the guide written for exactly this question
         if score:
             scored.append((score, section))
     scored.sort(key=lambda item: -item[0])
@@ -532,3 +554,158 @@ def release_info():
             "clone": f"git clone --branch v{data['version']} --depth 1 {data['repository']}.git",
             "requirements": data["requirements"],
             "getting_started": f"{data['repository']}/blob/v{data['version']}/docs/getting-started.md"}
+
+
+# --- trying it, what is proven, upgrading ---------------------------------------------------------
+
+REPO = "https://github.com/khalidsaidi/eksplane"
+ROUTES = {
+    "check": {"what": "Check the configuration, Terraform and charts. Does not start the platform.",
+              "command": "bash tests/integration/run.sh contracts", "takes": "about 10 minutes", "needs": "Docker"},
+    "practice": {"what": "Install the platform and a five-service sample shop, then keep it running to use: open the "
+                         "shop, step in as the operator, run builds and releases, release your own application.",
+                 "command": "bash tests/integration/run.sh practice", "takes": "about 45 minutes to start",
+                 "then": ["Open http://localhost:18080 (dev) and http://localhost:18081 (staging).",
+                          "bash tests/integration/run.sh shell   # AWS CLI, kubectl, Helm and the deploy scripts, pointed at it",
+                          "bash tests/integration/run.sh shell -- eksplane-lab onboard <your-app-folder-name>   "
+                          "# after starting with: run.sh practice /path/to/your/app",
+                          "bash tests/integration/run.sh stop"]},
+    "everything": {"what": "Run every check from an empty machine to a completed purchase and back.",
+                   "command": "bash tests/integration/run.sh all", "takes": "about 70 minutes"},
+    "codespace": {"what": "No suitable machine: a GitHub Codespace on the repository prepares itself, then the same "
+                          "commands work in its terminal.",
+                  "how": "On " + REPO + " choose Code, Codespaces, Create codespace on main, with a 4-core machine."},
+}
+MACHINE = {"os": "Linux x86-64 (WSL2 works)", "cpus": 4, "memory_gb": 16, "free_disk_gb": 70,
+           "also": "Docker Engine. Kernel settings are checked before anything starts, each with the command that fixes it."}
+
+
+def try_eksplane(system=None, memory_gb=None, free_disk_gb=None, cpus=None, has_docker=None):
+    """How this person can run Eksplane without an AWS account, given what they have."""
+    short = []
+    system_text = (system or "").lower()
+    if system and not any(word in system_text for word in ("linux", "wsl", "ubuntu", "debian", "fedora", "codespace")):
+        short.append(f"{system}: the run has only passed on Linux Docker hosts (WSL2 on Windows included); other systems are untested.")
+    if "arm" in system_text or "aarch64" in system_text or "apple silicon" in system_text:
+        short.append("The run requires an x86-64 Docker engine; ARM machines are refused.")
+    for label, have, need in (("memory", memory_gb, MACHINE["memory_gb"]), ("free disk", free_disk_gb, MACHINE["free_disk_gb"]),
+                              ("CPUs", cpus, MACHINE["cpus"])):
+        if have is not None and have < need:
+            short.append(f"{label}: {have} is below the {need} the full run has passed on.")
+    if has_docker is False:
+        short.append("Docker is not installed.")
+    fits = not short
+    recommended = (["practice", "everything", "check"] if fits else
+                   (["codespace", "check"] if has_docker is not False else ["codespace"]))
+    return {
+        "costs": "Nothing. No AWS account is used and nothing is created in AWS.",
+        "start": f"git clone {REPO}.git && cd eksplane",
+        "this_machine": {"suitable_for_the_full_platform": fits, "shortfalls": short, "needed": MACHINE},
+        "recommended": [dict(ROUTES[name], route=name) for name in recommended],
+        "other_routes": [dict(ROUTES[name], route=name) for name in ROUTES if name not in recommended],
+        "what_is_real": proof()["stood_in"],
+        "guide": REPO + "/blob/main/docs/try-it.md",
+        "if_it_stops": "Paste the run's result.json into explain_trial_result.",
+    }
+
+
+def what_is_tested():
+    """The versions the full run exercises and what it proves, in plain words."""
+    data = proof()
+    areas = {}
+    for item in data["behaviours"]:
+        areas.setdefault(item["area"], []).append(item["proves"])
+    return {
+        "how": "Before any change to the platform merges, it is installed from nothing on these versions with two "
+               "environments and a five-service sample shop, and every statement below is checked. Dependency "
+               "updates go through the same run.",
+        "tested_versions": data["tested"],
+        "proven": areas,
+        "not_proven_locally": data["stood_in"],
+        "latest_runs": REPO + "/actions/workflows/lab.yml?query=branch%3Amain+is%3Asuccess",
+        "see_it_yourself": "try_eksplane explains how to run the same thing on your machine, without an AWS account.",
+        "record": REPO + "/blob/main/docs/testing-record.md",
+    }
+
+
+CAUSES = [
+    (r"inotify", "The machine's file-watch limit is too low.",
+     "sudo sysctl -w fs.inotify.max_user_instances=8192 fs.inotify.max_user_watches=1048576"),
+    (r"nfs|NFSv4", "The kernel's NFS client is not loaded.", "sudo modprobe nfs nfsv4"),
+    (r"ip_forward|IPv4 forwarding", "Docker cannot route traffic for containers.", "sudo sysctl -w net.ipv4.ip_forward=1"),
+    (r"netfilter|REJECT", "The kernel's netfilter modules for Kubernetes Services are missing.",
+     "sudo modprobe -a ipt_REJECT ip6t_REJECT nf_reject_ipv4 nf_reject_ipv6 xt_statistic xt_recent"),
+    (r"No space left|no space", "The disk filled up. The full run uses about 60 GB.", "Free disk space, or point Docker at a larger disk."),
+    (r"port is already allocated|address already in use|already in use", "A port the practice environment publishes is taken.",
+     "Set EKSPLANE_PRACTICE_DEV_PORT, EKSPLANE_PRACTICE_STAGING_PORT and EKSPLANE_PRACTICE_VISITOR_PORT to free ports."),
+    (r"did not become ready|timed out|TimeoutError", "Something did not start in time, most often on a machine with too little "
+     "memory or while downloads were slow.", "Look at failure-pods.log and failure-events.log in the run's logs folder, then run again."),
+    (r"exited \d+; see", "A command failed.", "Open the log file named in the error, in the run's logs folder."),
+]
+
+
+def explain_trial_result(result_json):
+    """Read a run's result.json and say what happened and what to do next."""
+    _limit(result_json, "The result")
+    try:
+        result = json.loads(result_json)
+        stages, assertions = result["stages"], result["assertions"]
+    except (ValueError, KeyError, TypeError):
+        raise InputError("Paste the content of result.json from the run's folder under .eksplane/lab/.")
+    failed_checks = [a.get("name", "") for a in assertions if not a.get("passed")]
+    failed_stage = next((s for s in stages if s.get("status") == "failed"), None)
+    running = next((s for s in stages if s.get("status") == "running"), None)
+    answer = {
+        "suite": result.get("suite"), "complete": bool(result.get("complete")),
+        "stages": [{k: s.get(k) for k in ("name", "status", "seconds") if k in s} for s in stages],
+        "checks": {"ran": len(assertions), "failed": len(failed_checks)},
+    }
+    if result.get("complete"):
+        answer["verdict"] = "Everything selected passed."
+    elif failed_stage:
+        error = str(failed_stage.get("error", ""))
+        cause = next(((why, fix) for pattern, why, fix in CAUSES if re.search(pattern, error, re.I)), None)
+        answer["verdict"] = f"The run stopped in the {failed_stage['name']} stage."
+        answer["error"] = error[:400]
+        if failed_checks:
+            answer["failed_checks"] = failed_checks[:10]
+            answer["meaning"] = ("A check on the platform's behaviour failed. On an unchanged checkout that is a defect worth "
+                                 "reporting at " + REPO + "/issues, with this result file.")
+        if cause:
+            answer["likely_cause"], answer["fix"] = cause
+        answer["next"] = ("Fix the cause and run the same command again. The earlier run's container can be removed with the "
+                          "clean command printed at its end.")
+    elif running:
+        answer["verdict"] = f"The run was still in the {running['name']} stage when this file was written: it is in progress or was interrupted."
+    else:
+        answer["verdict"] = "The run did not record a stage."
+    return answer
+
+
+def upgrade_notes(from_version=None):
+    """What to do to an existing installation, from the upgrade guide."""
+    current = contracts()["version"]
+    if from_version:
+        match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", from_version.strip())
+        if not match:
+            raise InputError("Give the version you run now, for example 0.3.0.")
+        if tuple(map(int, match.groups())) >= tuple(map(int, current.split("."))):
+            return {"current_release": current, "from": from_version, "nothing_to_do": True,
+                    "note": "That is the current release or newer."}
+    sections = [s for s in docs() if s["file"] == "docs/upgrading.md"]
+    return {"current_release": current, "from": from_version,
+            "guide": REPO + "/blob/main/docs/upgrading.md", "changelog": REPO + "/blob/main/CHANGELOG.md",
+            "sections": [{"heading": s["heading"], "text": s["text"]} for s in sections],
+            "before_applying": "Preview each component and review its plan with review_plan before any --execute."}
+
+
+def get_example(name=None):
+    """A starting file to copy: one per component, plus the application examples."""
+    data = examples()
+    if not name:
+        return {"available": sorted(data), "use": "Call again with one of these names. Check your edited copy with "
+                                                  "check_tfvars or check_chart_values."}
+    key = name if name in data else next((k for k in data if k.endswith("/" + name) or k == name.lower()), None)
+    if key is None:
+        raise InputError(f"No example named {name!r}. Available: {', '.join(sorted(data))}.")
+    return dict(data[key], name=key, note="Example values. Replace placeholders, account IDs, names and network ranges with your own.")

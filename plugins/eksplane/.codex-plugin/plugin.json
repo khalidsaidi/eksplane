@@ -1,6 +1,6 @@
 {
   "name": "eksplane",
-  "description": "Eksplane for AWS: skills to set up the platform, add environments, onboard applications, deploy and review plans, with the read-only Eksplane MCP server for docs, config checks and plan review.",
+  "description": "Eksplane for AWS: skills to try the whole platform without an AWS account and practise on it, set it up, add environments, onboard applications, deploy and review plans, with the read-only Eksplane MCP server for trial guidance, what is proven, docs, example config, config checks and plan review.",
   "version": "0.4.0",
   "author": {
     "name": "Eksplane",

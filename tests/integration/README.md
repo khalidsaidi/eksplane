@@ -13,10 +13,9 @@ Balancer Controller. A missing or failing subsystem fails the suite.
 
 - A Linux x86-64 machine with a rootful Docker Engine and permission to run Docker.
   WSL2 with a Linux Docker Engine is supported by the runner's cgroup setup.
-- Allow at least 24 GiB RAM and 100 GiB free disk for Kubernetes, application
-  databases, source builds, dependency caches and Docker images. More memory
-  reduces contention during Java builds. These are capacity guidelines, not a
-  measured universal minimum.
+- 4 CPUs, 16 GiB of memory and 70 GiB of free disk. The complete suite has passed on those sizes: a 16 GiB
+  WSL2 machine, GitHub's 4-CPU hosted runner and a 4-core GitHub Codespace, in 65 to 70 minutes, using about
+  60 GiB of disk. More memory reduces contention during the Java builds.
 - Git and Bash on the host, and outbound access to GitHub, AWS downloads/public
   ECR, Docker Hub, Kubernetes/Helm downloads, the Terraform Registry and application
   package repositories. A first run downloads and compiles dependencies.
@@ -60,6 +59,21 @@ The runner builds its operator image, creates a uniquely named container and
 Docker data volume, and copies the repository's tracked source into a disposable
 workspace. Ignored caller inputs and state are excluded. It generates fresh
 credentials, keys, backend/input files and application settings for that run.
+
+To use the installation instead of only checking it, start the practice environment. It installs the platform
+and the sample shop, then stays up: the shops answer on `localhost`, `run.sh shell` opens a shell inside, and
+`eksplane-lab` runs builds and releases and onboards an application of your own. [Try Eksplane without an AWS
+account](../../docs/try-it.md) walks through it.
+
+```bash
+bash tests/integration/run.sh practice [APPLICATION_FOLDER ...]
+bash tests/integration/run.sh shell [-- COMMAND ...]
+bash tests/integration/run.sh stop
+```
+
+In a GitHub Codespace, `tests/integration/codespace.sh` runs on start and prepares the three things that differ
+there: kernel modules matching the Codespace's kernel build, Docker's data on the large disk, and that disk's
+default permissions.
 
 The first run takes longer than a check of preinstalled tools: it creates a
 three-node Kubernetes cluster, initializes Terraform providers, compiles native
@@ -146,6 +160,7 @@ serves each node's corresponding instance identity with IMDSv2 required.
 | Traffic | Native ALB reconciliation, listener/target-based routing, host/path boundaries, health behavior, fail-open, empty groups and rollout traffic. |
 | Optional cache | Original operator configuration, endpoint publication, TLS client traffic, replica write rejection, emulated failover and retention preflight. |
 | Environment lifecycle | Configuration/secret changes, workload/namespace/claim removal, independent state cleanup, recreation with retained data, and unaffected neighboring environments. |
+| Your own application | An application the platform has not seen is given image and release projects in `dev`'s configuration, built, released with the workload chart and served, with the running shop untouched. |
 
 Targeted runs use the same setup and required dependencies:
 
@@ -161,6 +176,7 @@ bash tests/integration/run.sh identity
 bash tests/integration/run.sh traffic
 bash tests/integration/run.sh cache
 bash tests/integration/run.sh lifecycle
+bash tests/integration/run.sh onboarding
 ```
 
 A targeted result identifies that selected suite. Use `all` for the complete
@@ -219,8 +235,10 @@ from AWS-managed infrastructure behavior that the local environment cannot prove
 Each invocation prints its run name and writes results under
 `.eksplane/lab/<run-name>/`:
 
-- `result.json`: selected suite, stage status and assertions. `complete` becomes
-  true only after every required selected stage succeeds; a failure exits nonzero.
+- `result.json`: selected suite, each stage's status and duration, and every assertion with the stage it
+  belongs to. `complete` becomes true only after every required selected stage succeeds; a failure exits
+  nonzero. A complete `all` run also lists what was proven in plain words (`proven`), from
+  [proven.json](proven.json); the run fails if a check is not described there.
 - `source.json`: hashes identifying the tested source snapshot.
 - `logs/`: command output and focused delivery/transport records. When a stage
   fails, `failure-*.log` holds the node, pod and event state and the logs of

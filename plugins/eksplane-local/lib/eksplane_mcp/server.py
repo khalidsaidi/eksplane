@@ -23,19 +23,28 @@ def read_only(title):
     return ToolAnnotations(title=title, read_only_hint=True, destructive_hint=False, idempotent_hint=True,
                            open_world_hint=False)
 INSTRUCTIONS = """Eksplane is an opinionated AWS/EKS platform delivered as Terraform roots, deploy scripts and
-CodeBuild/Helm delivery recipes (https://github.com/khalidsaidi/eksplane). These tools explain it and check
-configuration and plans. They are read-only: they never apply changes, call AWS or read Terraform state.
+CodeBuild/Helm delivery recipes (https://github.com/khalidsaidi/eksplane). These tools explain it, show what has
+been proven about it, and check configuration and plans. They are read-only: they never apply changes, call AWS
+or read Terraform state.
 
-- Answer questions with search_docs, list_components and describe_inputs; cite the returned URLs.
-- Check tfvars with check_tfvars, Helm values with check_chart_values, and plans with review_plan
-  (input: terraform show -json <planfile>).
+- Someone deciding whether to use it, or asking for a demo, trial, sandbox, or how to run it locally or without
+  an AWS account: call try_eksplane. The whole platform and a sample shop run on one Linux machine or a GitHub
+  Codespace at no cost; never answer that an AWS account is required to try it.
+- "Is it tested / maintained / current, which versions, what happens when a deploy fails": call what_is_tested.
+- Answer other questions with search_docs, list_components and describe_inputs; cite the returned URLs.
+- Writing configuration: start from get_example, then check with check_tfvars (Terraform inputs) or
+  check_chart_values (Helm values). Review plans with review_plan (input: terraform show -json <planfile>).
+- A trial run that stopped: explain_trial_result with the run's result.json. Upgrading an existing
+  installation: upgrade_notes.
 - Changes are made by the operator with the repository's deploy scripts. Production --execute runs require
   the operator at a terminal; tell the user to run them, never try to work around that."""
 HOSTED_NOTE = (" Pasted content is checked in memory and not stored. Ask the user to remove secrets before "
                "pasting; tfvars and plans can contain account IDs and secret values.")
 LOCAL_INSTRUCTIONS = """
-Local tools read the Eksplane checkout: check_repo checks every real config file and the links between them,
-preview_commands shows what a deploy script would run, and review_plan_file reads a saved plan JSON file."""
+Local tools read this machine and the Eksplane checkout: trial_preflight says whether the trial can run here and
+what to fix first, read_trial_result explains the latest run, check_repo checks every real config file and the
+links between them, preview_commands shows what a deploy script would run, and review_plan_file reads a saved
+plan JSON file."""
 
 
 def _result(fn, *args, **kwargs):
@@ -105,12 +114,91 @@ def build_server(local: bool) -> MCPServer:
         """The Eksplane version these tools describe, how to clone it, and tool requirements."""
         return core.release_info()
 
+    @server.tool(title="Try Eksplane without an AWS account", annotations=read_only("Try Eksplane without an AWS account"))
+    def try_eksplane(
+            system: Annotated[str | None, Field(description="The user's machine, e.g. 'Ubuntu 24.04', 'Windows with WSL2', 'macOS'")] = None,
+            memory_gb: Annotated[float | None, Field(description="Memory in GiB")] = None,
+            free_disk_gb: Annotated[float | None, Field(description="Free disk in GiB")] = None,
+            cpus: Annotated[int | None, Field(description="CPU count")] = None,
+            has_docker: Annotated[bool | None, Field(description="Whether Docker is installed")] = None) -> dict:
+        """How to run the whole platform and a sample shop at no cost, with no AWS account: on one Linux machine or
+        in a GitHub Codespace. Use for any request to try, demo, evaluate, sandbox or run Eksplane locally. Given
+        the user's machine, says which route fits, the exact commands, how long each takes and what to do next."""
+        return core.try_eksplane(system, memory_gb, free_disk_gb, cpus, has_docker)
+
+    @server.tool(title="What is tested and proven", annotations=read_only("What is tested and proven"))
+    def what_is_tested() -> dict:
+        """The Kubernetes, provider, add-on and tool versions Eksplane is checked on before every change merges, and
+        what those checks prove in plain words: installs, builds and releases, failed deliveries, storage, access,
+        traffic, upgrades of configuration and removal. Also says what cannot be proven without AWS."""
+        return core.what_is_tested()
+
+    @server.tool(title="Explain a trial result", annotations=read_only("Explain a trial result"))
+    def explain_trial_result(result_json: Annotated[str, Field(description="Content of result.json from .eksplane/lab/<run>/")]) -> dict:
+        """Read the result.json of a trial or practice run: which stage it reached, what failed, the likely cause
+        and the command that fixes it."""
+        return _result(core.explain_trial_result, result_json)
+
+    @server.tool(title="Upgrade notes", annotations=read_only("Upgrade notes"))
+    def upgrade_notes(from_version: Annotated[str | None, Field(description="The release the user runs now, e.g. 0.3.0")] = None) -> dict:
+        """What to do to an existing installation to reach the current release: steps before applying, what each
+        component's plan will show, and what has and has not been rehearsed."""
+        return _result(core.upgrade_notes, from_version)
+
+    @server.tool(title="Get an example file", annotations=read_only("Get an example file"))
+    def get_example(name: Annotated[str | None, Field(description="A component such as clusters/eks, or an application example; omit to list them")] = None) -> dict:
+        """A starting configuration file to copy and edit: one per Terraform component, and the application examples
+        (workload chart values, build and release projects, config and secrets, events, logging, storage)."""
+        return _result(core.get_example, name)
+
+    @server.prompt(title="Try Eksplane without an AWS account")
+    def try_it(machine: str = "") -> str:
+        """Walk me through running the platform and the sample shop on my own machine or a Codespace."""
+        return ("I want to see Eksplane working before I commit to it, without an AWS account. "
+                + (f"My machine: {machine}. " if machine else "Ask me what machine I have (system, memory, free disk, Docker). ")
+                + "Use try_eksplane to choose the route that fits, give me the exact commands one step at a time, and tell me "
+                  "what I should see at each step. If a run stops, ask me for its result.json and use explain_trial_result.")
+
+    @server.prompt(title="Is Eksplane right for me?")
+    def is_it_for_me(situation: str = "") -> str:
+        """Compare what I need with what Eksplane provides and what has been proven about it."""
+        return ("Help me decide whether Eksplane fits. " + (f"My situation: {situation}. " if situation else
+                "Ask me about my applications, team and AWS setup first. ")
+                + "Use list_components and search_docs for what the platform provides and what it leaves to applications, "
+                  "and what_is_tested for what has been proven and what has not. Be direct about what it does not do.")
+
+    @server.prompt(title="Write and check my configuration")
+    def write_config(component: str = "clusters/network") -> str:
+        """Start from the example for a component, adapt it to me, and check the result."""
+        return (f"Help me write the Eksplane configuration for {component}. Get the example with get_example, explain each "
+                "input I must change using describe_inputs, ask me for my values (never ask for secrets), then check the "
+                "finished file with check_tfvars and fix what it reports.")
+
+    @server.prompt(title="Upgrade my installation")
+    def upgrade(from_version: str = "") -> str:
+        """Plan an upgrade of an existing Eksplane installation to the current release."""
+        return ("I run Eksplane" + (f" {from_version}" if from_version else "; ask me which release") + " and want to upgrade. "
+                "Use upgrade_notes for the steps and release_info for the current release. Give me the steps in order, "
+                "non-production first, and remind me to review each plan with review_plan before applying.")
+
     if local:
         @server.tool(title="Check an Eksplane checkout", annotations=read_only("Check an Eksplane checkout"))
         def check_repo(path: Annotated[str, Field(description="Path inside the Eksplane checkout")] = ".") -> dict:
             """Check every real (non-example) tfvars and backend file in a checkout, and the links between them:
             unique state keys, matching state settings per cluster, and the EFS token shared by network and storage."""
             return _result(check_checkout, path)
+
+        @server.tool(title="Can the trial run on this machine?", annotations=read_only("Can the trial run on this machine?"))
+        def trial_preflight(path: Annotated[str, Field(description="Path inside the Eksplane checkout")] = ".") -> dict:
+            """Check this machine against what the no-AWS trial needs (Linux x86-64, Docker, CPUs, memory, free disk,
+            kernel settings, free ports) and give the command that fixes each shortfall. Changes nothing."""
+            return _result(preflight, path)
+
+        @server.tool(title="Read the latest trial result", annotations=read_only("Read the latest trial result"))
+        def read_trial_result(path: Annotated[str, Field(description="Path inside the Eksplane checkout")] = ".") -> dict:
+            """Find the newest trial or practice run in this checkout and explain its result: stages, timings,
+            what failed, the likely cause and the fix."""
+            return _result(latest_result, path)
 
         @server.tool(title="Preview deploy commands", annotations=read_only("Preview deploy commands"))
         def preview_commands(
@@ -138,6 +226,81 @@ def build_server(local: bool) -> MCPServer:
 
 
 # --- local helpers ------------------------------------------------------------------------------
+
+
+def preflight(path="."):
+    """What the trial's runner checks, plus capacity, read without changing anything."""
+    import platform
+    import shutil
+    import socket
+
+    root = find_checkout(path)
+    checks = []
+
+    def add(name, ok, found, fix=None):
+        checks.append({"check": name, "ok": bool(ok), "found": found, **({"fix": fix} if fix and not ok else {})})
+
+    def read(file):
+        try:
+            return Path(file).read_text().strip()
+        except OSError:
+            return None
+
+    add("Linux x86-64", platform.system() == "Linux" and platform.machine() in ("x86_64", "AMD64"),
+        f"{platform.system()} {platform.machine()}", "Use a Linux x86-64 machine, WSL2, or a GitHub Codespace.")
+    docker = shutil.which("docker")
+    info = subprocess.run([docker, "info", "--format", "{{.OSType}}/{{.Architecture}}"], capture_output=True, text=True,
+                          timeout=20) if docker else None
+    add("Docker Engine reachable", bool(info and info.returncode == 0), info.stdout.strip() if info and info.returncode == 0
+        else "not installed" if not docker else "installed, but this user cannot reach the daemon",
+        "Install Docker Engine and allow this user to run docker.")
+    cpus = os.cpu_count() or 0
+    add("4 or more CPUs", cpus >= 4, cpus)
+    memory = next((int(line.split()[1]) / 1048576 for line in (read("/proc/meminfo") or "").splitlines()
+                   if line.startswith("MemTotal:")), 0)
+    add("16 GiB of memory", memory >= 15, f"{memory:.0f} GiB")
+    free = shutil.disk_usage(root).free / 1073741824
+    add("70 GiB of free disk", free >= 70, f"{free:.0f} GiB free where the checkout is",
+        "Free space; Docker's data directory needs most of it.")
+    for name, minimum in (("max_user_instances", 8192), ("max_user_watches", 1048576)):
+        value = int(read(f"/proc/sys/fs/inotify/{name}") or 0)
+        add(f"inotify {name} >= {minimum}", value >= minimum, value, f"sudo sysctl -w fs.inotify.{name}={minimum}")
+    add("IPv4 forwarding", read("/proc/sys/net/ipv4/ip_forward") == "1", read("/proc/sys/net/ipv4/ip_forward"),
+        "sudo sysctl -w net.ipv4.ip_forward=1")
+    add("NFS client in the kernel", "nfs4" in (read("/proc/filesystems") or "").split(), "nfs4 " + ("present" if "nfs4" in
+        (read("/proc/filesystems") or "").split() else "missing"), "sudo modprobe nfs nfsv4")
+    profile = Path("/etc/apparmor.d/usr.sbin.mysqld")
+    add("No host AppArmor profile for mysqld", not profile.exists() or Path("/etc/apparmor.d/disable/usr.sbin.mysqld").exists(),
+        "profile present" if profile.exists() else "none", "sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mysqld")
+    for port in (18080, 18081, 18090):
+        with socket.socket() as probe:
+            probe.settimeout(0.5)
+            taken = probe.connect_ex(("127.0.0.1", port)) == 0
+        add(f"Port {port} free (practice environment)", not taken, "in use" if taken else "free",
+            "Set EKSPLANE_PRACTICE_DEV_PORT, EKSPLANE_PRACTICE_STAGING_PORT or EKSPLANE_PRACTICE_VISITOR_PORT.")
+    failing = [c for c in checks if not c["ok"]]
+    return {"checkout": str(root), "ready": not failing, "checks": checks,
+            "to_fix": list(dict.fromkeys(c["fix"] for c in failing if "fix" in c)),
+            "not_checked_here": "Netfilter support for Kubernetes Services; the runner tests it in a disposable container "
+                                "and prints the modprobe command if it is missing.",
+            "next": "bash tests/integration/run.sh practice" if not failing else
+                    "Fix the items above, or run it in a GitHub Codespace, which prepares itself. The Docker-only check "
+                    "needs none of the kernel settings: bash tests/integration/run.sh contracts"}
+
+
+def latest_result(path="."):
+    root = find_checkout(path)
+    runs = sorted((root / ".eksplane/lab").glob("eksplane-test-*/result.json"), key=lambda p: p.parent.name)
+    if not runs:
+        raise InputError("No run found under .eksplane/lab/. Start one: bash tests/integration/run.sh practice")
+    try:
+        text = runs[-1].read_text()
+    except OSError:
+        raise InputError(f"{runs[-1]} is not readable by this user yet; the run may still be writing it.")
+    answer = core.explain_trial_result(text)
+    answer["run"] = runs[-1].parent.name
+    answer["cleanup"] = f"bash tests/integration/run.sh clean {runs[-1].parent.name}"
+    return answer
 
 def find_checkout(path):
     start = Path(path).expanduser().resolve()

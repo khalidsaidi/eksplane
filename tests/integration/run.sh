@@ -15,12 +15,37 @@ if [[ "${1:-}" == clean ]]; then
   fi
   exit 0
 fi
+running() {
+  local name=${1:-}
+  [[ -n "$name" ]] || name=$(docker ps --filter label=eksplane.integration=true --filter label=eksplane.practice=true --format '{{.Names}}' | head -1)
+  [[ "$name" =~ ^eksplane-test-[0-9]{14}-[0-9]+$ ]] && docker container inspect "$name" >/dev/null 2>&1 ||
+    { echo 'No practice environment is running. Start one: bash tests/integration/run.sh practice' >&2; exit 1; }
+  printf '%s' "$name"
+}
+if [[ "${1:-}" == shell ]]; then
+  # shell [RUN_NAME] [-- COMMAND ...]: a shell, or one command, inside the practice environment.
+  shift; name=''; [[ "${1:-}" != -- && -n "${1:-}" ]] && { name=$1; shift; }
+  name=$(running "$name")
+  if [[ "${1:-}" == -- ]]; then
+    shift
+    exec docker exec -i "$name" bash -c 'source /run/eksplane/env.sh && "$@"' practice "$@"
+  fi
+  exec docker exec -it "$name" bash --rcfile /run/eksplane/env.sh
+fi
+if [[ "${1:-}" == stop ]]; then
+  name=$(running "${2:-}")
+  docker exec "$name" touch /run/eksplane/stop
+  docker wait "$name" >/dev/null
+  echo "Stopped. Remove it with: bash tests/integration/run.sh clean $name"
+  exit 0
+fi
 case "${1:-}" in
-  all|contracts|platform|application|tools|events|failures|storage|identity|traffic|cache|lifecycle)
+  all|contracts|platform|application|tools|events|failures|storage|identity|traffic|cache|lifecycle|onboarding|practice)
     suite=$1
     ;;
   *)
-    echo "Usage: bash tests/integration/run.sh {all|contracts|platform|application|tools|events|failures|storage|identity|traffic|cache|lifecycle} | clean RUN_NAME" >&2
+    echo "Usage: bash tests/integration/run.sh {all|contracts|platform|application|tools|events|failures|storage|identity|traffic|cache|lifecycle|onboarding}" >&2
+    echo "       bash tests/integration/run.sh practice [APPLICATION_FOLDER ...] | shell [RUN_NAME] [-- COMMAND ...] | stop [RUN_NAME] | clean RUN_NAME" >&2
     exit 2
     ;;
 esac
@@ -67,6 +92,24 @@ runtime_args=()
 if [[ "$suite" != contracts ]]; then
   docker volume create --label eksplane.integration=true "$run_id-docker" >/dev/null
   runtime_args=(--privileged --cgroupns=private --mount "type=volume,source=$run_id-docker,target=/var/lib/docker")
+fi
+if [[ "$suite" == practice ]]; then
+  # The shops and one visitor port, on this machine only.
+  dev_port=${EKSPLANE_PRACTICE_DEV_PORT:-18080}; staging_port=${EKSPLANE_PRACTICE_STAGING_PORT:-18081}; visitor_port=${EKSPLANE_PRACTICE_VISITOR_PORT:-18090}
+  for port in "$dev_port" "$staging_port" "$visitor_port"; do
+    if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+      echo "Port $port is already in use on this machine. Choose others with EKSPLANE_PRACTICE_DEV_PORT, EKSPLANE_PRACTICE_STAGING_PORT and EKSPLANE_PRACTICE_VISITOR_PORT." >&2
+      exit 1
+    fi
+  done
+  runtime_args+=(--label eksplane.practice=true -p "127.0.0.1:$dev_port:28080" -p "127.0.0.1:$staging_port:28081" -p "127.0.0.1:$visitor_port:28090")
+  # Applications of your own to build and release: each folder is mounted read-only at /apps/NAME.
+  for folder in "${@:2}"; do
+    folder=$(cd -- "$folder" && pwd)
+    [[ -d "$folder/.git" ]] || { echo "$folder is not a Git repository." >&2; exit 2; }
+    runtime_args+=(--mount "type=bind,source=$folder,target=/apps/$(basename "$folder"),readonly")
+  done
+  echo "When it is ready: dev shop http://localhost:$dev_port  staging shop http://localhost:$staging_port  your application http://localhost:$visitor_port"
 fi
 # The inner Docker daemon owns all test containers. No host Docker socket,
 # AWS configuration or kubeconfig is mounted into the test environment.

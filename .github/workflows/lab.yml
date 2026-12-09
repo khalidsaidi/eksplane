@@ -8,6 +8,14 @@ on:
       - "aws/terraform/**"
       - "tests/integration/**"
       - ".github/workflows/lab.yml"
+  # Also on main, so the badge and the latest passing run always describe what is released.
+  push:
+    branches: [main]
+    paths:
+      - "aws/terraform/**"
+      - "tests/integration/**"
+      - "deployment/**"
+      - ".github/workflows/lab.yml"
   workflow_dispatch:
 
 concurrency:
@@ -53,7 +61,8 @@ jobs:
           import json, sys
           data = json.load(open(sys.argv[1]))
           for stage in data["stages"]:
-              print(f"- {stage['name']}: {stage['status']}")
+              took = f" in {stage['seconds'] // 60} min {stage['seconds'] % 60} s" if "seconds" in stage else ""
+              print(f"- {stage['name']}: {stage['status']}{took}")
           failed = [a["name"] for a in data["assertions"] if not a["passed"]]
           print(f"\n{len(data['assertions'])} assertions, {len(failed)} failed")
           for name in failed:
@@ -82,4 +91,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: lab-result
-          path: .eksplane/lab/*/result.json
+          # The result and the browser's screenshots of a completed purchase in each
+          # environment. Command logs stay out: they are private (see the lab README).
+          path: |
+            .eksplane/lab/*/result.json
+            .eksplane/lab/*/logs/browser-*.png

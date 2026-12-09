@@ -8,12 +8,12 @@
     {
       "name": "eksplane",
       "source": "./plugins/eksplane",
-      "description": "Eksplane for AWS: skills to set up the platform, add environments, onboard applications, deploy and review plans, with the read-only Eksplane MCP server for docs, config checks and plan review."
+      "description": "Eksplane for AWS: skills to try the whole platform without an AWS account and practise on it, set it up, add environments, onboard applications, deploy and review plans, with the read-only Eksplane MCP server for trial guidance, what is proven, docs, example config, config checks and plan review."
     },
     {
       "name": "eksplane-local",
       "source": "./plugins/eksplane-local",
-      "description": "Local tools for an Eksplane checkout: checks every config file and the links between them, previews deploy commands, reviews saved plan files, and a Claude Code guard that blocks raw terraform apply/destroy, state surgery, production --execute and reading private keys."
+      "description": "Local tools for an Eksplane checkout: says whether the no-AWS practice installation can run on this machine and explains its runs, checks every config file and the links between them, previews deploy commands, reviews saved plan files, and a Claude Code guard that blocks raw terraform apply/destroy, state surgery, production --execute and reading private keys, SSH keys or AWS credentials."
     }
   ]
 }

@@ -1,5 +1,7 @@
 # Install Eksplane and deploy your application
 
+Want to see the result before provisioning anything? [Try Eksplane without an AWS account](try-it.md): the same platform, environments and delivery on one machine, at no cost.
+
 This guide installs the non-production platform in `us-west-2`, creates the `dev` environment, and builds and releases your application. It provisions real, billable AWS resources, including EKS, EC2, NAT gateways and Client VPN.
 
 ```text

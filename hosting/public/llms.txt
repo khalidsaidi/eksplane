@@ -1,9 +1,13 @@
 # Eksplane
 
-> Eksplane is an open-source, opinionated AWS/EKS application platform delivered as Terraform roots, deploy scripts and CodeBuild/Helm delivery recipes. Operators run it in their own AWS accounts; configuration selects clusters, regions and environments.
+> Eksplane is an open-source, opinionated AWS/EKS application platform delivered as Terraform roots, deploy scripts and CodeBuild/Helm delivery recipes. Operators run it in their own AWS accounts; configuration selects clusters, regions and environments. The whole platform, with a sample shop, can be tried on one Linux machine or a GitHub Codespace without an AWS account.
 
+- [Try it without an AWS account](https://eksplane.xyz/try/): one command installs the platform and a sample shop locally and keeps it running to use; no AWS account, no cost
+- [What is proven](https://eksplane.xyz/proof/): what is checked before every change, the versions under test and the latest passing run
 - [Source and docs](https://github.com/khalidsaidi/eksplane): README, getting started, configuration contracts
-- [Getting started](https://github.com/khalidsaidi/eksplane/blob/main/docs/getting-started.md): install the platform and deploy an application
-- [MCP server](https://eksplane.xyz/mcp): read-only, no auth. Tools: search_docs, list_components, describe_inputs, check_tfvars, check_chart_values, review_plan, release_info
-- [Agent plugin](https://github.com/khalidsaidi/eksplane/tree/main/plugins/eksplane): Claude Code and Codex skills, local checks and a production guard
+- [How to try it, in full](https://github.com/khalidsaidi/eksplane/blob/main/docs/try-it.md): routes, machine requirements, practising a change, releasing your own application
+- [Getting started on AWS](https://github.com/khalidsaidi/eksplane/blob/main/docs/getting-started.md): install the platform and deploy an application
+- [Upgrading](https://github.com/khalidsaidi/eksplane/blob/main/docs/upgrading.md) and [what changed](https://github.com/khalidsaidi/eksplane/blob/main/CHANGELOG.md)
+- [MCP server](https://eksplane.xyz/mcp): read-only, no auth. Tools: try_eksplane, what_is_tested, search_docs, list_components, describe_inputs, get_example, check_tfvars, check_chart_values, review_plan, explain_trial_result, upgrade_notes, release_info
+- [Agent plugin](https://github.com/khalidsaidi/eksplane/tree/main/plugins/eksplane): Claude Code and Codex skills, including running and working in the practice installation
 - [Support](https://eksplane.xyz/support/)

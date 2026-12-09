@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>What is proven about Eksplane</title>
+  <meta name="description" content="Before any change to Eksplane merges, the platform is installed from nothing with two environments and a sample shop, and every statement on this page is checked. Current tested versions and the latest passing run.">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header><div class="wrap">
+    <img src="/icon-192.png" alt=""><a class="name" href="/">Eksplane</a>
+    <nav><a href="/try/">Try it</a><a href="/proof/">What is proven</a><a href="https://github.com/khalidsaidi/eksplane">GitHub</a><a href="/support/">Support</a></nav>
+  </div></header>
+  <main><div class="wrap">
+    <h1>What is proven.</h1>
+    <p class="lead">Before any change merges, the platform is installed from nothing with two environments and a five-service sample shop, and every statement below is checked. Dependency updates go through the same run before they merge.</p>
+
+    <h2>Right now</h2>
+    <table id="status">
+      <tr><th>Release</th><td id="release">see <a href="https://github.com/khalidsaidi/eksplane/releases">releases</a></td></tr>
+      <tr><th>Latest passing run</th><td id="run"><a href="https://github.com/khalidsaidi/eksplane/actions/workflows/lab.yml?query=branch%3Amain+is%3Asuccess">passing runs on GitHub</a></td></tr>
+      <tr><th>Kubernetes</th><td id="kubernetes">see the <a href="https://github.com/khalidsaidi/eksplane/blob/main/docs/what-is-proven.md">versions table</a></td></tr>
+      <tr><th>Terraform providers</th><td id="providers"></td></tr>
+      <tr><th>Add-on charts</th><td id="charts"></td></tr>
+    </table>
+
+    <h2>What the checks prove</h2>
+<!-- generated:proven-html:start -->
+    <h3>Install</h3>
+    <ul>
+      <li>Every example configuration in the repository produces a valid Terraform plan.</li>
+      <li>The platform installs from nothing: an empty account becomes a network, a cluster with its own node identities, shared storage and add-ons, each component with its own state.</li>
+    </ul>
+    <h3>Build and release</h3>
+    <ul>
+      <li>Five services are built from source and released to two environments, and what runs is exactly what was built.</li>
+      <li>Each environment has its own secrets and its own data.</li>
+      <li>A customer can buy something, and the order is stored.</li>
+      <li>A code change reaches dev without touching staging, and promotion reuses the tested image instead of rebuilding it.</li>
+      <li>Orders survive releases, promotions and database restarts.</li>
+    </ul>
+    <h3>When things fail</h3>
+    <ul>
+      <li>When delivery breaks at any of six points (source, build, registry, artifact upload, artifact download, deploy), the failure is reported at that point, nothing false is published, no release is triggered, and the running shop and its data are untouched.</li>
+    </ul>
+    <h3>Logs</h3>
+    <ul>
+      <li>Container logs from both environments reach CloudWatch and the file archive.</li>
+    </ul>
+    <h3>Operator tools</h3>
+    <ul>
+      <li>The artifact tools list, fetch, copy, change and delete package versions exactly, and an image can be built from a fetched artifact.</li>
+    </ul>
+    <h3>Events</h3>
+    <ul>
+      <li>An event can start a build and then a release, carrying the right source and image; an event meant for another environment starts nothing.</li>
+    </ul>
+    <h3>Storage</h3>
+    <ul>
+      <li>Shared file storage is really shared: two nodes read and write the same bytes, and data survives remounts and interruptions.</li>
+      <li>Block storage follows a pod to another node with its data, and refuses to be shared.</li>
+    </ul>
+    <h3>Access</h3>
+    <ul>
+      <li>People get into the cluster only with a valid AWS identity that is mapped to it; unmapped, wrong-cluster and tampered identities are refused.</li>
+      <li>Workloads get AWS permissions without stored keys, and forged or misdirected tokens are refused.</li>
+      <li>The permissions Eksplane generates allow what each role needs and nothing else.</li>
+    </ul>
+    <h3>Traffic</h3>
+    <ul>
+      <li>Requests reach the right environment by host name and path, DNS points at the load balancer, and unknown hosts are refused.</li>
+      <li>A purchase works end to end in a real browser, through DNS and the load balancer&#x27;s rules.</li>
+      <li>Releasing one environment does not interrupt the other, and both serve afterwards. Brief errors in the environment being released are recorded, not hidden.</li>
+    </ul>
+    <h3>Cache</h3>
+    <ul>
+      <li>The optional cache is encrypted, has a writable primary and a read-only replica, keeps its data through a failover, and cannot be deleted by accident.</li>
+    </ul>
+    <h3>Changing and removing</h3>
+    <ul>
+      <li>Configuration and secret changes take effect on a release, not before; a failed migration fails the release, and data already written is kept.</li>
+      <li>An environment can be removed completely and recreated with its data, without touching its neighbours.</li>
+    </ul>
+    <h3>Your own application</h3>
+    <ul>
+      <li>An application the platform has never seen goes from a folder to a served page through the same build and release projects, without disturbing what is running.</li>
+    </ul>
+<!-- generated:proven-html:end -->
+
+    <h2>When delivery fails</h2>
+    <p>The run breaks delivery on purpose at six points. Each time the failure is reported at the step where it happened, nothing beyond that step is published or triggered, and both environments keep serving the same images with the same orders.</p>
+    <table>
+      <tr><th>Broken on purpose</th><th>Where it stops</th><th>What does not happen</th></tr>
+      <tr><td>The source revision does not exist</td><td>Before any build step</td><td>No image, no release</td></tr>
+      <tr><td>The image build fails</td><td>Build step</td><td>No image is published</td></tr>
+      <tr><td>The registry refuses the push</td><td>Publish step</td><td>The image tag never appears</td></tr>
+      <tr><td>The artifact store is missing</td><td>Artifact upload</td><td>No receipt, no release triggered</td></tr>
+      <tr><td>The artifact cannot be read back</td><td>Artifact download</td><td>The delivery is not reported as successful</td></tr>
+      <tr><td>The release names a missing image</td><td>Release step</td><td>Helm rolls back; the running release is unchanged</td></tr>
+    </table>
+
+    <h2>A real purchase, every run</h2>
+    <p><img src="/media/shop-order.png" alt="Order confirmation in the sample shop" style="width:100%;border:1px solid var(--line);border-radius:12px"></p>
+    <p class="note">Each run completes an order in a real browser in dev and in staging, and attaches the screenshots to the run on GitHub.</p>
+
+    <h2>What is not proven here</h2>
+    <p>AWS's own services are answered by an emulator and local adapters. Kubernetes, the controllers, the builds, the Helm releases and the application are real; AWS-side limits, quotas, managed load balancers and IAM enforcement by AWS itself are not exercised. The <a href="https://github.com/khalidsaidi/eksplane/blob/main/tests/integration/README.md#local-adapters-and-their-limits">adapters and their limits</a> are listed in full, and the <a href="https://github.com/khalidsaidi/eksplane/blob/main/docs/what-is-proven.md">longer page</a> has rollout numbers and the permission checks.</p>
+    <div class="cta">
+      <a class="button primary" href="/try/">Run it yourself</a>
+      <a class="button secondary" href="https://github.com/khalidsaidi/eksplane/actions/workflows/lab.yml?query=branch%3Amain+is%3Asuccess">All passing runs</a>
+    </div>
+    <script src="/proof/status.js" defer></script>
+  </div></main>
+  <footer><div class="wrap">Eksplane is open source under the Apache 2.0 license. · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a> · <a href="/support/">Support</a></div></footer>
+  <script src="/analytics.js" defer></script>
+</body>
+</html>

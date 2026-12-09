@@ -63,7 +63,7 @@ class Manifests(unittest.TestCase):
 
     def test_skills_have_frontmatter(self):
         skills = sorted(p.parent.name for p in (PLUGIN / "skills").glob("*/SKILL.md"))
-        self.assertEqual(skills, ["add-environment", "deploy", "onboard-app", "review-plan", "setup"])
+        self.assertEqual(skills, ["add-environment", "deploy", "onboard-app", "review-plan", "setup", "try-it"])
         for name in skills:
             text = (PLUGIN / "skills" / name / "SKILL.md").read_text()
             self.assertRegex(text, rf"^---\nname: {name}\ndescription: .+\n---\n")
@@ -93,6 +93,10 @@ class Guard(unittest.TestCase):
         "deployment/tools/artifacts.sh delete 1.2.3",
         "cat aws/terraform/clusters/network/vpn_client_info.txt",
         "head -5 ~/.ssh/operator.pem",
+        "cat ~/.ssh/id_rsa",
+        "cp /home/someone/.ssh/id_ed25519 /tmp/k",
+        "cat ~/.aws/credentials",
+        "bash tests/integration/run.sh shell -- true; terraform apply",
     ]
     allowed = [
         "terraform plan -out=apply.plan -var-file=config/prod/us-east-1/prod-us-east-1.tfvars",
@@ -103,6 +107,10 @@ class Guard(unittest.TestCase):
         "bash aws/terraform/validate_terraform.sh",
         "git status",
         "ls aws/terraform/clusters/network",
+        "cat ~/.ssh/id_rsa.pub",
+        "bash tests/integration/run.sh practice ~/code/myapp",
+        "bash tests/integration/run.sh shell -- bash aws/terraform/scripts/secret_creator.sh name file",
+        "bash tests/integration/run.sh shell -- bash aws/terraform/deploy_environment.sh --cluster-env non-prod --region us-west-2 --environments dev --execute --auto-approve",
     ]
 
     def test_blocks_infrastructure_changes_outside_the_scripts(self):
@@ -117,6 +125,9 @@ class Guard(unittest.TestCase):
 
     def test_reading_keys_is_blocked(self):
         self.assertIsNotNone(guard("Read", str(ROOT / "aws/terraform/clusters/network/client.ovpn")))
+        self.assertIsNotNone(guard("Read", "/home/someone/.ssh/id_ed25519"))
+        self.assertIsNotNone(guard("Read", "/home/someone/.aws/credentials"))
+        self.assertIsNone(guard("Read", "/home/someone/.ssh/id_ed25519.pub"))
         self.assertIsNone(guard("Read", str(ROOT / "README.md")))
 
     def test_only_active_inside_an_eksplane_checkout(self):

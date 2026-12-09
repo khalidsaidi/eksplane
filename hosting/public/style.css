@@ -40,3 +40,8 @@ table { border-collapse: collapse; width: 100%; font-size: 15px; }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { color: var(--muted); font-weight: 600; }
 footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; padding: 22px 0 40px; }
+p.note { color: var(--muted); font-size: 14px; margin-top: -6px; }
+main h3 { font-size: 17px; margin: 22px 0 6px; }
+main ul { margin: 0 0 8px; padding-left: 22px; }
+main li { margin: 4px 0; }
+img, video { max-width: 100%; height: auto; }

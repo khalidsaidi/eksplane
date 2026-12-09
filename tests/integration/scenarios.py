@@ -129,11 +129,14 @@ SCENARIOS = {
     'traffic': call('traffic_cases'),
     'cache': call('cache_cases'),
     'lifecycle': call('lifecycle_cases'),
+    'onboarding': call('onboarding_cases'),
 }
-ALL = ['contracts', 'bootstrap', 'platform', 'application', 'tools', 'events', 'failures', 'storage', 'identity', 'traffic', 'cache', 'lifecycle']
+ALL = ['contracts', 'bootstrap', 'platform', 'application', 'tools', 'events', 'failures', 'storage', 'identity', 'traffic', 'cache', 'lifecycle', 'onboarding']
 REQUIRED = {'all': ALL, 'contracts': ['contracts'], 'platform': ['bootstrap', 'platform']}
-for name in ['application', 'tools', 'events', 'failures', 'storage', 'identity', 'traffic', 'cache', 'lifecycle']:
+# The practice environment: the platform and the sample shop, left running to step into.
+REQUIRED['practice'] = ['bootstrap', 'platform', 'application']
+for name in ['application', 'tools', 'events', 'failures', 'storage', 'identity', 'traffic', 'cache', 'lifecycle', 'onboarding']:
     REQUIRED[name] = ['bootstrap', 'platform']
-    if name in ['tools', 'events', 'failures', 'traffic', 'lifecycle']:
+    if name in ['tools', 'events', 'failures', 'traffic', 'lifecycle', 'onboarding']:
         REQUIRED[name].append('application')
     REQUIRED[name].append(name)

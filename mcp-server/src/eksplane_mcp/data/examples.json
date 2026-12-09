@@ -1,0 +1,88 @@
+{
+ "application config and secrets": {
+  "content": "# Apply with app_deploy. Names and JSON keys belong to the application.\nconfig_maps = {\n  runtime = { APP_MODE = \"example\" }\n}\napplication_secrets = {\n  credentials = {\n    source_secret_id = \"REPLACE_WITH_SECRET_ID\"\n    keys = { token = \"api_token\" }\n  }\n}\n",
+  "file": "deployment/examples/application-config.tfvars.example"
+ },
+ "build and release projects": {
+  "content": "# Merge this map into the selected app_deploy tfvars after setting the repository,\n# runner images and ECR URI. Both jobs must use the same pinned source revision\n# and release tag. Run image to successful completion before starting release.\n# The source repository contains Dockerfile, charts/workload and deploy.values.yaml.\ncodebuild_projects = {\n  image = {\n    create                    = true\n    repository_url            = \"https://github.com/example/application.git\"\n    source_version            = \"REPLACE_WITH_SOURCE_COMMIT\"\n    buildspec_template        = \"build-image\"\n    privileged_mode           = true\n    compute_type              = \"BUILD_GENERAL1_SMALL\"\n    image                     = \"REPLACE_WITH_BUILD_RUNNER_IMAGE\"\n    timeout_in_minutes        = 30\n    queued_timeout_in_minutes = 60\n    # To export the image receipt, configure an existing output bucket:\n    # artifacts = { type = \"S3\", location = \"REPLACE_WITH_OUTPUT_BUCKET\" }\n    environment_variables = [\n      { name = \"ARTIFACT_REGION\", value = \"AUTO\" },\n      { name = \"IMAGE_REPOSITORY\", value = \"111122223333.dkr.ecr.us-east-1.amazonaws.com/example\" },\n      { name = \"IMAGE_TAG\", value = \"release-001\" }\n    ]\n  }\n  release = {\n    create                    = true\n    repository_url            = \"https://github.com/example/application.git\"\n    source_version            = \"REPLACE_WITH_SOURCE_COMMIT\"\n    buildspec_template        = \"deploy-helm\"\n    compute_type              = \"BUILD_GENERAL1_SMALL\"\n    image                     = \"REPLACE_WITH_DEPLOY_RUNNER_IMAGE\"\n    timeout_in_minutes        = 30\n    queued_timeout_in_minutes = 60\n    environment_variables = [\n      { name = \"EKS_CLUSTER_NAME\", value = \"AUTO\" },\n      { name = \"EKS_KUBECTL_ROLE_ARN\", value = \"AUTO\" },\n      { name = \"CLUSTER_REGION\", value = \"AUTO\" },\n      { name = \"NAMESPACE\", value = \"AUTO\" },\n      { name = \"RELEASE_NAME\", value = \"example\" },\n      { name = \"HELM_CHART\", value = \"charts/workload\" },\n      { name = \"HELM_VALUES_FILE\", value = \"deploy.values.yaml\" },\n      { name = \"IMAGE_REPOSITORY\", value = \"111122223333.dkr.ecr.us-east-1.amazonaws.com/example\" },\n      { name = \"IMAGE_TAG\", value = \"release-001\" },\n      { name = \"HELM_ATOMIC\", value = \"true\" }\n    ]\n  }\n}\n",
+  "file": "deployment/examples/build-project.tfvars.example"
+ },
+ "clusters/eks": {
+  "backend_content": "bucket = \"REPLACE_WITH_STATE_BUCKET\"\nkey = \"us-west-2/clusters/non-prod/eks/terraform.tfstate\"\nregion = \"us-west-2\"\ndynamodb_table = \"REPLACE_WITH_LOCK_TABLE\"\n",
+  "backend_file": "aws/terraform/clusters/eks/config/non-prod/us-west-2/non-prod-us-west-2-backend.hcl.example",
+  "content": "# Platform inputs only. Supply application definitions explicitly; empty maps create no workloads.\naws_region = \"us-west-2\"\ncluster_environment = \"non-prod\"\nnode_group_desired_capacity = 3\nnode_group_max_capacity = 4\nnode_group_min_capacity = 3\nnode_instance_type = \"t3a.2xlarge\"\neks_version = \"1.37\"\nssh_key_name = \"non-prod-eks-ssh-key\"\nproject_name = \"eksplane\"\nstate_bucket = \"REPLACE_WITH_STATE_BUCKET\"\nstate_region = \"us-west-2\"\nstate_key_prefix = \"us-west-2/\"\n",
+  "file": "aws/terraform/clusters/eks/config/non-prod/us-west-2/non-prod-us-west-2.tfvars.example"
+ },
+ "clusters/eks_addons": {
+  "backend_content": "bucket = \"REPLACE_WITH_STATE_BUCKET\"\nkey = \"us-west-2/clusters/non-prod/eks_addons/terraform.tfstate\"\nregion = \"us-west-2\"\ndynamodb_table = \"REPLACE_WITH_LOCK_TABLE\"\n",
+  "backend_file": "aws/terraform/clusters/eks_addons/config/non-prod/us-west-2/non-prod-us-west-2-backend.hcl.example",
+  "content": "# Platform inputs only. Supply application definitions explicitly; empty maps create no workloads.\naws_region = \"us-west-2\"\ncluster_environment = \"non-prod\"\neks_cluster_name = \"\"\nconfigure_aws_auth_configmap = true\nfluentbit_http_server = \"On\"\nfluentbit_http_port = 2020\nfluentbit_read_from_head = \"On\"\nfluentbit_storage_path = \"/var/fluent-bit/state/flb-storage/\"\nproject_name = \"eksplane\"\nstate_bucket = \"REPLACE_WITH_STATE_BUCKET\"\nstate_region = \"us-west-2\"\nstate_key_prefix = \"us-west-2/\"\n",
+  "file": "aws/terraform/clusters/eks_addons/config/non-prod/us-west-2/non-prod-us-west-2.tfvars.example"
+ },
+ "clusters/network": {
+  "backend_content": "bucket = \"REPLACE_WITH_STATE_BUCKET\"\nkey = \"us-west-2/clusters/non-prod/network/terraform.tfstate\"\nregion = \"us-west-2\"\ndynamodb_table = \"REPLACE_WITH_LOCK_TABLE\"\n",
+  "backend_file": "aws/terraform/clusters/network/config/non-prod/us-west-2/non-prod-us-west-2-backend.hcl.example",
+  "content": "# Platform network; optional application connectivity is supplied through peering.\naws_region = \"us-west-2\"\ncluster_environment = \"non-prod\"\nvpc_cidr = \"10.40.0.0/16\"\navailability_zones = [\n  \"us-west-2a\",\n  \"us-west-2b\"\n]\nprivate_subnet_cidrs = [\n  \"10.40.1.0/24\",\n  \"10.40.2.0/24\"\n]\npublic_subnet_cidrs = [\n  \"10.40.3.0/24\",\n  \"10.40.4.0/24\"\n]\nbastion_ami_id = \"ami-00000000000000000\"\nbastion_instance_type = \"t2.medium\"\nbastion_key_name = \"bastion_west_2\"\nproject_name = \"eksplane\"\nstate_bucket = \"REPLACE_WITH_STATE_BUCKET\"\nstate_region = \"us-west-2\"\nstate_key_prefix = \"us-west-2/\"\nbastion_ssh_cidrs = [\n  \"192.0.2.10/32\"\n]\ndomain_name = \"vpn.example.com\"\nvpn_users = {}\nroute53_zone_id = \"REPLACE_WITH_ROUTE53_ZONE_ID\"\npeering = null\nefs_creation_token = \"non-prod-west-environment-efs\"\n",
+  "file": "aws/terraform/clusters/network/config/non-prod/us-west-2/non-prod-us-west-2.tfvars.example"
+ },
+ "clusters/security": {
+  "backend_content": "bucket = \"REPLACE_WITH_STATE_BUCKET\"\nkey = \"us-west-2/clusters/non-prod/security/terraform.tfstate\"\nregion = \"us-west-2\"\ndynamodb_table = \"REPLACE_WITH_LOCK_TABLE\"\n",
+  "backend_file": "aws/terraform/clusters/security/config/non-prod/us-west-2/non-prod-us-west-2-backend.hcl.example",
+  "content": "# Platform inputs only. Supply application definitions explicitly; empty maps create no workloads.\naws_region = \"us-west-2\"\ncluster_environment = \"non-prod\"\nproject_name = \"eksplane\"\nstate_bucket = \"REPLACE_WITH_STATE_BUCKET\"\nstate_region = \"us-west-2\"\nstate_key_prefix = \"us-west-2/\"\n",
+  "file": "aws/terraform/clusters/security/config/non-prod/us-west-2/non-prod-us-west-2.tfvars.example"
+ },
+ "clusters/storage": {
+  "backend_content": "bucket = \"REPLACE_WITH_STATE_BUCKET\"\nkey = \"us-west-2/clusters/non-prod/storage/terraform.tfstate\"\nregion = \"us-west-2\"\ndynamodb_table = \"REPLACE_WITH_LOCK_TABLE\"\n",
+  "backend_file": "aws/terraform/clusters/storage/config/non-prod/us-west-2/non-prod-us-west-2-backend.hcl.example",
+  "content": "# Platform inputs only. Supply application definitions explicitly; empty maps create no workloads.\naws_region = \"us-west-2\"\ncluster_environment = \"non-prod\"\nefs_creation_token = \"non-prod-west-environment-efs\"\nefs_name = \"non-prod-west-efs\"\nproject_name = \"eksplane\"\nstate_bucket = \"REPLACE_WITH_STATE_BUCKET\"\nstate_region = \"us-west-2\"\nstate_key_prefix = \"us-west-2/\"\n",
+  "file": "aws/terraform/clusters/storage/config/non-prod/us-west-2/non-prod-us-west-2.tfvars.example"
+ },
+ "environments/app_deploy": {
+  "backend_content": "bucket = \"REPLACE_WITH_STATE_BUCKET\"\nkey = \"us-west-2/environments/app_deploy/non-prod/dev/terraform.tfstate\"\nregion = \"us-west-2\"\ndynamodb_table = \"REPLACE_WITH_LOCK_TABLE\"\n",
+  "backend_file": "aws/terraform/environments/app_deploy/config/non-prod/dev/us-west-2/non-prod-dev-us-west-2-backend.hcl.example",
+  "content": "# Platform inputs only. Supply application definitions explicitly; empty maps create no workloads.\naws_region = \"us-west-2\"\nenvironment = \"dev\"\ncluster_environment = \"non-prod\"\nproject_name = \"eksplane\"\nstate_bucket = \"REPLACE_WITH_STATE_BUCKET\"\nstate_region = \"us-west-2\"\nstate_key_prefix = \"us-west-2/\"\naws_account_id = \"111122223333\"\nregion_deploy_artifact = \"us-west-2\"\ncodebuild_projects = {}\napplication_secrets = {}\nconfig_maps = {}\n",
+  "file": "aws/terraform/environments/app_deploy/config/non-prod/dev/us-west-2/non-prod-dev-us-west-2.tfvars.example"
+ },
+ "environments/aws_deploy": {
+  "backend_content": "bucket = \"REPLACE_WITH_STATE_BUCKET\"\nkey = \"us-west-2/environments/aws_deploy/non-prod/dev/terraform.tfstate\"\nregion = \"us-west-2\"\ndynamodb_table = \"REPLACE_WITH_LOCK_TABLE\"\n",
+  "backend_file": "aws/terraform/environments/aws_deploy/config/non-prod/dev/us-west-2/non-prod-dev-us-west-2-backend.hcl.example",
+  "content": "# Platform inputs only. Supply application definitions explicitly; empty maps create no workloads.\naws_region = \"us-west-2\"\nenvironment = \"dev\"\ncluster_environment = \"non-prod\"\nproject_name = \"eksplane\"\nstate_bucket = \"REPLACE_WITH_STATE_BUCKET\"\nstate_region = \"us-west-2\"\nstate_key_prefix = \"us-west-2/\"\nregion_deploy_cluster = \"us-west-2\"\nredis_clusters = {}\n",
+  "file": "aws/terraform/environments/aws_deploy/config/non-prod/dev/us-west-2/non-prod-dev-us-west-2.tfvars.example"
+ },
+ "environments/eventbridge": {
+  "backend_content": "bucket = \"REPLACE_WITH_STATE_BUCKET\"\nkey = \"us-west-2/environments/eventbridge/non-prod/dev/terraform.tfstate\"\nregion = \"us-west-2\"\ndynamodb_table = \"REPLACE_WITH_LOCK_TABLE\"\n",
+  "backend_file": "aws/terraform/environments/eventbridge/config/non-prod/dev/us-west-2/non-prod-dev-us-west-2-backend.hcl.example",
+  "content": "# Platform inputs only. Supply application definitions explicitly; empty maps create no workloads.\naws_region = \"us-west-2\"\nenvironment = \"dev\"\ncluster_environment = \"non-prod\"\nproject_name = \"eksplane\"\nstate_bucket = \"REPLACE_WITH_STATE_BUCKET\"\nstate_region = \"us-west-2\"\nstate_key_prefix = \"us-west-2/\"\nevent_buses = []\nrules = {}\n",
+  "file": "aws/terraform/environments/eventbridge/config/non-prod/dev/us-west-2/non-prod-dev-us-west-2.tfvars.example"
+ },
+ "environments/storage": {
+  "backend_content": "bucket = \"REPLACE_WITH_STATE_BUCKET\"\nkey = \"us-west-2/environments/storage/non-prod/dev/terraform.tfstate\"\nregion = \"us-west-2\"\ndynamodb_table = \"REPLACE_WITH_LOCK_TABLE\"\n",
+  "backend_file": "aws/terraform/environments/storage/config/non-prod/dev/us-west-2/non-prod-dev-us-west-2-backend.hcl.example",
+  "content": "# Platform inputs only. Supply application definitions explicitly; empty maps create no workloads.\naws_region = \"us-west-2\"\nenvironment = \"dev\"\ncluster_environment = \"non-prod\"\nproject_name = \"eksplane\"\nstate_bucket = \"REPLACE_WITH_STATE_BUCKET\"\nstate_region = \"us-west-2\"\nstate_key_prefix = \"us-west-2/\"\nvolumes = {}\n",
+  "file": "aws/terraform/environments/storage/config/non-prod/dev/us-west-2/non-prod-dev-us-west-2.tfvars.example"
+ },
+ "event observability": {
+  "content": "# Apply with eventbridge after creating the destination log group.\nevent_buses = [\"example-events\"]\nlog_targets = {\n  audit = {\n    event_bus_name = \"example-events\"\n    event_pattern = \"{\\\"source\\\":[{\\\"prefix\\\":\\\"example.\\\"}]}\"\n    log_group_arn = \"arn:aws:logs:us-east-1:111122223333:log-group:/example/events\"\n  }\n}\nschema_discovery = {\n  events = {\n    source_arn = \"arn:aws:events:us-east-1:111122223333:event-bus/example-events\"\n  }\n}\n",
+  "file": "deployment/examples/event-observability.tfvars.example"
+ },
+ "event rule": {
+  "content": "# Apply with eventbridge after creating the referenced build project.\nrules = {\n  release-ready = {\n    event_pattern = \"{\\\"source\\\":[\\\"example.application\\\"],\\\"detail-type\\\":[\\\"ReleaseReady\\\"]}\"\n    codebuild_project_arn = \"arn:aws:codebuild:us-east-1:111122223333:project/dev-release\"\n    input_transformer = {\n      input_paths = { tag = \"$.detail.imageTag\" }\n      input_template = \"{\\\"environmentVariablesOverride\\\":[{\\\"name\\\":\\\"IMAGE_TAG\\\",\\\"type\\\":\\\"PLAINTEXT\\\",\\\"value\\\":\\\"<tag>\\\"}]}\"\n    }\n  }\n}\n",
+  "file": "deployment/examples/event-rule.tfvars.example"
+ },
+ "logging": {
+  "content": "# Apply with eks_addons. Persistent output is optional and requires RWX storage.\nfluentbit_cloudwatch_enabled = true\nfluentbit_persistence = {\n  storage_class_name = \"efs-sc\"\n  size = \"10Gi\"\n  # existing_claim = \"operator-owned-archive\"\n}\n",
+  "file": "deployment/examples/logging.tfvars.example"
+ },
+ "stateful workload values": {
+  "content": "kind: StatefulSet\nreplicaCount: 3\nimage:\n  repository: registry.example.com/team/stateful-workload\n  tag: release-001\nstatefulSet:\n  podManagementPolicy: Parallel\nvolumeMounts:\n  - name: data\n    mountPath: /data\nvolumeClaimTemplates:\n  - metadata:\n      name: data\n    spec:\n      accessModes: [ReadWriteOnce]\n      storageClassName: REPLACE_WITH_STORAGE_CLASS\n      resources:\n        requests:\n          storage: 10Gi\n",
+  "file": "deployment/examples/stateful.values.yaml.example"
+ },
+ "storage volumes": {
+  "content": "# Apply with the environment storage root after the namespace exists.\nvolumes = {\n  shared-data = {\n    size = \"5Gi\"\n    # volume_handle = \"fs-EXAMPLE::fsap-EXAMPLE\"\n  }\n}\n",
+  "file": "deployment/examples/storage.tfvars.example"
+ },
+ "workload chart values": {
+  "content": "image:\n  repository: registry.example.com/team/service\n  tag: release-001\ncontainerPort: 8080\nenv:\n  - name: APP_MODE\n    value: example\nreadinessProbe:\n  tcpSocket:\n    port: http\nresources:\n  requests:\n    cpu: 100m\n    memory: 128Mi\n  limits:\n    memory: 256Mi\n# Applications supply secret/config references, claims, routes and migration\n# images as needed. None are required by this example.\n",
+  "file": "deployment/examples/workload.values.yaml.example"
+ }
+}

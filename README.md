@@ -6,7 +6,24 @@ Eksplane delivers one opinionated AWS/EKS system for running applications: a two
 
 The same Terraform roots, scripts and delivery recipes serve every environment. Configuration selects the cluster, region, environment settings and requested resources. Trusted operators use those inputs to provision and operate the system.
 
-**[Get started: install the platform and deploy your application](docs/getting-started.md)** · [What changed](CHANGELOG.md) · [Upgrading](docs/upgrading.md) · [Releases](https://github.com/khalidsaidi/eksplane/releases) · [Apache-2.0 license](LICENSE)
+**[Try it without an AWS account](docs/try-it.md)** · **[Install it and deploy your application](docs/getting-started.md)** · [What is proven](docs/what-is-proven.md) · [What changed](CHANGELOG.md) · [Upgrading](docs/upgrading.md) · [Apache-2.0 license](LICENSE)
+
+[![Every check, from an empty machine to a completed purchase](https://github.com/khalidsaidi/eksplane/actions/workflows/lab.yml/badge.svg?branch=main)](https://github.com/khalidsaidi/eksplane/actions/workflows/lab.yml?query=branch%3Amain)
+
+## See it working first
+
+You do not need an AWS account to use Eksplane. One command installs the whole platform on a Linux machine or in a GitHub Codespace, with a `dev` and a `staging` environment and a five-service sample shop, and keeps it running for you to use. Nothing is created in AWS.
+
+```bash
+git clone https://github.com/khalidsaidi/eksplane.git && cd eksplane
+bash tests/integration/run.sh practice
+```
+
+[![The sample shop running on the practice installation](docs/images/shop-home.png)](docs/try-it.md)
+
+Then open the shop, step in as the operator with the AWS CLI, kubectl, Helm and the deploy scripts, practise a change, and build and release an application of your own. [How to try it](docs/try-it.md) has the routes, what each needs and how long it takes. Kubernetes, the builds, the releases and the application are real; AWS's services are answered by an emulator.
+
+The same installation is how Eksplane is checked. Before any change merges, the platform is installed from nothing and every statement in [What is proven](docs/what-is-proven.md) is tested: installs, builds and releases, six kinds of failed delivery, storage, access, traffic during a release, and removing an environment. Dependency updates go through the same run before they merge, so the versions in use are current and known to work together.
 
 ## One system, environments defined by configuration
 
@@ -217,8 +234,8 @@ Each component uses independent Terraform state.
 
 Two plugins, for Claude Code and Codex:
 
-- **`eksplane`** teaches agents to set up the platform, add environments, onboard applications, deploy and review plans, and connects the hosted, read-only [Eksplane MCP server](mcp-server/README.md) (`https://eksplane.xyz/mcp`). That server explains the docs and component inputs and checks tfvars, chart values and plans. It never applies changes, calls AWS or reads state.
-- **`eksplane-local`** (optional) adds tools that read your checkout: checks every configured file and the links between them, previews deploy commands, and reviews saved plan files. In Claude Code it also adds a guard that blocks raw `terraform apply`/`destroy`, state surgery, production `--execute` and reading private keys or VPN profiles. It needs [uv](https://docs.astral.sh/uv/) and Node.
+- **`eksplane`** teaches agents to run the practice installation and work in it, set up the platform, add environments, onboard applications, deploy and review plans. It connects the hosted, read-only [Eksplane MCP server](mcp-server/README.md) (`https://eksplane.xyz/mcp`), which says how to try Eksplane on your machine, what is tested and proven, explains the docs and component inputs, gives example configuration, and checks tfvars, Helm values and Terraform plans. It never applies changes, calls AWS or reads state.
+- **`eksplane-local`** (optional) adds tools that read your machine and checkout: whether the practice installation can run here and what to fix, what the last run did, every configured file and the links between them, a preview of deploy commands, and saved plan files. In Claude Code it also adds a guard that blocks raw `terraform apply`/`destroy`, state surgery, production `--execute` and reading private keys, SSH keys, AWS credentials or VPN profiles. The MCP server needs [uv](https://docs.astral.sh/uv/).
 
 Claude Code:
 
@@ -235,19 +252,7 @@ codex plugin add eksplane@eksplane
 codex plugin add eksplane-local@eksplane
 ```
 
-Production `--execute` runs stay with the operator at a terminal, with or without the plugins.
-
-## Test locally
-
-The [integration lab](tests/integration/README.md) provides the prerequisites, AWS Emulator setup, pinned tool/source versions, local adapters, application fixtures and executable checks. It runs the existing operators, real container builds and Helm releases, AWS Retail Store in dev/staging, native storage and identity components, load-balancer reconciliation, cache behavior and environment lifecycle.
-
-After completing the documented host prerequisites, run:
-
-```bash
-bash tests/integration/run.sh all
-```
-
-The lab generates its own credentials and configuration in an isolated container. Results and cleanup instructions are printed for each run; no AWS account is required. The [testing record](docs/testing-record.md) describes the original development campaigns and their verification boundaries.
+In the practice installation an agent can run every step itself, because nothing there is real. On your AWS accounts, production `--execute` runs stay with the operator at a terminal, with or without the plugins.
 
 ## References
 

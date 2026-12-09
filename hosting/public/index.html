@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Eksplane: an opinionated AWS/EKS platform you run with Terraform</title>
-  <meta name="description" content="Eksplane is an open-source AWS/EKS application platform delivered as Terraform roots, deploy scripts and CodeBuild/Helm recipes, with an agent plugin and a read-only MCP server.">
+  <meta name="description" content="Eksplane is an open-source AWS/EKS application platform delivered as Terraform roots, deploy scripts and CodeBuild/Helm recipes, that you can try in full without an AWS account, with an agent plugin and a read-only MCP server.">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="apple-touch-icon" href="/icon-180.png">
   <link rel="stylesheet" href="/style.css">
@@ -12,15 +12,25 @@
 <body>
   <header><div class="wrap">
     <img src="/icon-192.png" alt=""><a class="name" href="/">Eksplane</a>
-    <nav><a href="https://github.com/khalidsaidi/eksplane">GitHub</a><a href="/support/">Support</a></nav>
+    <nav><a href="/try/">Try it</a><a href="/proof/">What is proven</a><a href="https://github.com/khalidsaidi/eksplane">GitHub</a><a href="/support/">Support</a></nav>
   </div></header>
   <main><div class="wrap">
     <h1>Your path to production on AWS.</h1>
     <p class="lead">Eksplane is one opinionated EKS platform for running applications, delivered as Terraform roots, deploy scripts and CodeBuild/Helm recipes. You run it in your own AWS accounts. Configuration chooses the clusters, regions and environments; the architecture stays the same.</p>
     <div class="cta">
-      <a class="button primary" href="https://github.com/khalidsaidi/eksplane/blob/main/docs/getting-started.md">Get started</a>
-      <a class="button secondary" href="https://github.com/khalidsaidi/eksplane/releases">Releases</a>
+      <a class="button primary" href="/try/">Try it without an AWS account</a>
+      <a class="button secondary" href="https://github.com/khalidsaidi/eksplane/blob/main/docs/getting-started.md">Install it on AWS</a>
     </div>
+
+    <h2>See it working first</h2>
+    <p>One command installs the whole platform on a Linux machine or in a GitHub Codespace, with a dev and a staging environment and a five-service sample shop, and keeps it running for you to use. Nothing is created in AWS.</p>
+    <pre><code>git clone https://github.com/khalidsaidi/eksplane.git &amp;&amp; cd eksplane
+bash tests/integration/run.sh practice</code></pre>
+    <p><a href="/try/"><img src="/media/shop-home.png" alt="The sample shop running on a practice installation" style="width:100%;border:1px solid var(--line);border-radius:12px"></a></p>
+    <p>Open the shop, step in as the operator, practise a change, and build and release an application of your own. <a href="/try/">How to try it →</a></p>
+
+    <h2>Proven on every change</h2>
+    <p>Before any change merges, the platform is installed from nothing and checked end to end: installs, builds and releases, six kinds of failed delivery, storage, access, traffic during a release, and removing an environment. Dependency updates go through the same run, so the versions in use are current and known to work together. <a href="/proof/">What is proven, and the latest passing run →</a></p>
 
     <h2>What you get</h2>
     <div class="cards">
@@ -31,9 +41,9 @@
     </div>
 
     <h2>Use it with an AI agent</h2>
-    <p>The Eksplane plugin teaches Claude Code and Codex to set up the platform, add environments, onboard applications, deploy and review plans. Production changes stay with the operator at a terminal.</p>
+    <p>The Eksplane plugin teaches Claude Code and Codex to run the practice installation and work in it, set up the platform, add environments, onboard applications, deploy and review plans. On the practice installation an agent can run every step itself. On your AWS accounts, production changes stay with the operator at a terminal.</p>
     <pre><code>/plugin install eksplane --marketplace khalidsaidi/eksplane</code></pre>
-    <p>Or connect any MCP client to the hosted, read-only server. It searches the docs, explains component inputs, checks configuration and chart values, and reviews Terraform plans. It has no access to your AWS accounts.</p>
+    <p>Or connect any MCP client to the hosted, read-only server. Ask it how to try Eksplane on your machine or what is tested and proven; it also searches the docs, gives example configuration, checks configuration and chart values, and reviews Terraform plans. It has no access to your AWS accounts.</p>
     <pre><code>claude mcp add --transport http eksplane https://eksplane.xyz/mcp</code></pre>
     <p><a href="/support/">All clients and tools →</a></p>
   </div></main>

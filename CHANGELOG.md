@@ -2,6 +2,29 @@
 
 What changed for people who run Eksplane. Upgrade steps are in [docs/upgrading.md](docs/upgrading.md). Releases before v0.4.0 are described on the [releases page](https://github.com/khalidsaidi/eksplane/releases).
 
+## v0.5.0
+
+**A practice installation you can use**
+
+- `bash tests/integration/run.sh practice` installs the platform and the sample shop and keeps them running. The shops answer on `localhost`; `run.sh shell` opens a shell inside with the AWS CLI, kubectl, Helm and the deploy scripts pointed at it; `run.sh stop` ends it.
+- Inside, `eksplane-lab build PROJECT` runs a build or a release, and `eksplane-lab onboard NAME` takes an application of your own from a folder with a Dockerfile to a served page, through the same build and release projects you would configure on AWS.
+- It runs in a GitHub Codespace: the repository's Codespace configuration prepares the kernel modules, disk and permissions the run needs.
+- New guide: [Try Eksplane without an AWS account](docs/try-it.md). The machine requirements are now the measured ones: 4 CPUs, 16 GiB of memory, 70 GiB of free disk.
+
+**What is proven, in plain words**
+
+- [What is proven](docs/what-is-proven.md) states what every check establishes, with the versions under test, the six delivery failures, rollout numbers and the permission checks. The run fails if a check is not described there.
+- Onboarding an application the platform has not seen is now part of the run.
+- Each run records how long every stage took, and attaches screenshots of a completed purchase in each environment.
+
+**MCP server and plugins**
+
+- New read-only tools: `try_eksplane`, `what_is_tested`, `explain_trial_result`, `upgrade_notes`, `get_example`; and four prompts. Asking how to try Eksplane, in any wording, now gets the no-AWS route instead of the AWS install.
+- `eksplane-local`: `trial_preflight` checks this machine, `read_trial_result` explains the last run. The guard also protects SSH private keys and AWS credential files anywhere on the machine.
+- New `try-it` skill for Claude Code and Codex: an agent can run the practice installation, practise a deploy in it and release your application.
+
+**Upgrading from v0.4.0:** nothing to do for an installation on AWS; this release changes how you try and check Eksplane, not the platform's resources.
+
 ## v0.4.0
 
 **Try the whole platform without an AWS account**

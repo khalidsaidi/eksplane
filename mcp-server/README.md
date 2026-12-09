@@ -1,6 +1,6 @@
 # Eksplane MCP server
 
-Read-only tools for [Eksplane](https://github.com/khalidsaidi/eksplane), the opinionated AWS/EKS platform: docs, component inputs, configuration checks and Terraform plan review. It never applies changes, calls AWS or reads Terraform state.
+Read-only tools for [Eksplane](https://github.com/khalidsaidi/eksplane), the opinionated AWS/EKS platform: how to try it without an AWS account, what is proven, docs, component inputs, example configuration, configuration checks and Terraform plan review. It never applies changes, calls AWS or reads Terraform state.
 
 ## Use it
 
@@ -28,9 +28,18 @@ claude mcp add --transport http eksplane https://eksplane.xyz/mcp
 | `check_chart_values` | ✓ | ✓ | Workload chart values against `values.schema.json` |
 | `review_plan` | ✓ | ✓ | Flags destroys and replacements in `terraform show -json` output; returns no values |
 | `release_info` | ✓ | ✓ | Version, clone command, tool requirements |
+| `try_eksplane` | ✓ | ✓ | How to run the whole platform without an AWS account on the user's machine or a Codespace |
+| `what_is_tested` | ✓ | ✓ | Versions under test and what the checks prove, in plain words |
+| `explain_trial_result` | ✓ | ✓ | Reads a trial run's `result.json`: where it stopped, likely cause, fix |
+| `upgrade_notes` | ✓ | ✓ | What to do to an existing installation to reach the current release |
+| `get_example` | ✓ | ✓ | A starting configuration file per component, and the application examples |
+| `trial_preflight` | ✓ | | Whether the practice installation can run on this machine, and the fix for each shortfall |
+| `read_trial_result` | ✓ | | Explains the newest run in this checkout |
 | `check_repo` | ✓ | | Every configured tfvars/backend file in a checkout and the links between them |
 | `preview_commands` | ✓ | | What a deploy script would run, without `--execute` |
 | `review_plan_file` | ✓ | | `review_plan` for a saved plan JSON file |
+
+Prompts: `try_it`, `is_it_for_me`, `write_config`, `upgrade`. The hosted server also answers `GET /status` with the release, the versions under test and the latest passing run, for the site's proof page.
 
 Changes are made by the operator with the repository's deploy scripts. Production `--execute` runs require a terminal.
 
