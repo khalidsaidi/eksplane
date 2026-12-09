@@ -78,6 +78,10 @@ Passing runs on `main`: [the Integration lab workflow](https://github.com/khalid
 **Your own application**
 
 - An application the platform has never seen goes from a folder to a served page through the same build and release projects, without disturbing what is running.
+
+**Upgrading**
+
+- An installation of the previous release is upgraded in place to this one: every component's plan is reviewed and destroys or replaces nothing, the documented steps are enough, and the shop, its orders and its storage come through.
 <!-- generated:proven:end -->
 
 ## When delivery fails

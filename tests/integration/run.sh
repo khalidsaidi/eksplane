@@ -40,11 +40,11 @@ if [[ "${1:-}" == stop ]]; then
   exit 0
 fi
 case "${1:-}" in
-  all|contracts|platform|application|tools|events|failures|storage|identity|traffic|cache|lifecycle|onboarding|practice)
+  all|contracts|platform|application|tools|events|failures|storage|identity|traffic|cache|lifecycle|onboarding|upgrade|practice)
     suite=$1
     ;;
   *)
-    echo "Usage: bash tests/integration/run.sh {all|contracts|platform|application|tools|events|failures|storage|identity|traffic|cache|lifecycle|onboarding}" >&2
+    echo "Usage: bash tests/integration/run.sh {all|contracts|platform|application|tools|events|failures|storage|identity|traffic|cache|lifecycle|onboarding|upgrade}" >&2
     echo "       bash tests/integration/run.sh practice [APPLICATION_FOLDER ...] | shell [RUN_NAME] [-- COMMAND ...] | stop [RUN_NAME] | clean RUN_NAME" >&2
     exit 2
     ;;
@@ -116,6 +116,7 @@ fi
 docker run --name "$run_id" "${runtime_args[@]}" \
   --label eksplane.integration=true \
   --env "LAB_UID=$(id -u)" --env "LAB_GID=$(id -g)" \
+  --env EKSPLANE_UPGRADE_FROM \
   --mount "type=bind,source=$repo,target=/source,readonly" \
   --mount "type=bind,source=$results,target=/results" \
   --tmpfs /run --tmpfs /tmp:exec \

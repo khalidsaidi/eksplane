@@ -16,6 +16,7 @@ What changed for people who run Eksplane. Upgrade steps are in [docs/upgrading.m
 - [What is proven](docs/what-is-proven.md) states what every check establishes, with the versions under test, the six delivery failures, rollout numbers and the permission checks. The run fails if a check is not described there.
 - Onboarding an application the platform has not seen is now part of the run.
 - Each run records how long every stage took, and attaches screenshots of a completed purchase in each environment.
+- Upgrades are rehearsed: a second run installs the previous release with the sample shop, applies the new code over it with the documented steps, reviews every component's plan for destroyed or replaced resources, and checks that the shop, its orders and its storage come through.
 
 **MCP server and plugins**
 

@@ -27,10 +27,19 @@ permissions:
 
 jobs:
   lab:
+    # "lab" runs every check from an empty machine. "upgrade" installs the previous release with
+    # the sample shop, then applies this checkout over it the way an operator would.
+    name: ${{ matrix.suite == 'all' && 'lab' || 'upgrade' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [all, upgrade]
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # the upgrade suite reads the previous release from its tag
       - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
@@ -51,8 +60,8 @@ jobs:
             sudo ln -sf /etc/apparmor.d/usr.sbin.mysqld /etc/apparmor.d/disable/
           fi
           sudo aa-status 2>/dev/null | grep -ciE 'mysqld' || true
-      - name: Run every lab stage
-        run: bash tests/integration/run.sh all
+      - name: Run the ${{ matrix.suite }} suite
+        run: bash tests/integration/run.sh ${{ matrix.suite }}
       - name: Summarize
         if: always()
         run: |
@@ -90,7 +99,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: lab-result
+          name: lab-result-${{ matrix.suite }}
           # The result and the browser's screenshots of a completed purchase in each
           # environment. Command logs stay out: they are private (see the lab README).
           path: |
