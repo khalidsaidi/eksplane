@@ -114,7 +114,7 @@
    "kubernetes": "3.6.0"
   },
   "tools": {
-   "aws_cli": "2.43.5",
+   "aws_cli": "2.43.6",
    "aws_emulator": "1.0.1111",
    "helm": "4.3.3",
    "kind": "0.33.0",
