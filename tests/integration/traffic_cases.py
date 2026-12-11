@@ -131,6 +131,11 @@ def run(lab):
     for node in nodes:
         ip = next(item['address'] for item in node['status']['addresses'] if item['type'] == 'InternalIP')
         lab.run('ip', 'route', 'replace', node['spec']['podCIDR'], 'via', ip)
+    # Identity changes the API server manifest twice. The API can serve requests
+    # while the load balancer controller's admission webhook is still restarting.
+    # Both replicas can receive Ingress admission calls through the webhook Service.
+    lab.kube('-n', 'kube-system', 'rollout', 'status',
+             'deployment/aws-load-balancer-controller', '--timeout=300s')
     for name in ['dev', 'staging']:
         for service in ['ui', 'catalog']:
             lab.kube('-n', name, 'scale', 'deployment/' + service, '--replicas=2')
