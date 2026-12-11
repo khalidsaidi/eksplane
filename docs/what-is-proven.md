@@ -12,7 +12,7 @@ Before any change to Eksplane merges, the platform is installed from nothing wit
 | Kubernetes | 1.37.0 (examples set `eks_version = "1.37"`) |
 | Terraform providers | aws 6.75.0, helm 3.3.0, kubernetes 3.6.0 |
 | Add-on charts | aws-ebs-csi-driver 2.69.0, aws-efs-csi-driver 5.0.0, aws-for-fluent-bit 0.2.1, aws-load-balancer-controller 3.7.1, metrics-server 3.14.0 |
-| Tools | aws cli 2.43.6, aws emulator 1.0.1111, helm 4.3.3, kind 0.33.0, kubectl 1.37.4, terraform 1.17.3 |
+| Tools | aws cli 2.43.7, aws emulator 1.0.1111, helm 4.3.3, kind 0.33.0, kubectl 1.37.4, terraform 1.17.3 |
 <!-- generated:versions:end -->
 
 Passing runs on `main`: [the Integration lab workflow](https://github.com/khalidsaidi/eksplane/actions/workflows/lab.yml?query=branch%3Amain+is%3Asuccess). Each run's summary lists every stage with its time, and attaches the result and a screenshot of a completed purchase in each environment.
