@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: "3.15"
       - run: pip install python-hcl2 -e "mcp-server"
       - run: python mcp-server/scripts/build_data.py
       - name: Commit if anything changed
