@@ -22,7 +22,7 @@ ARG AWSCLI_VERSION=2.43.7
 # renovate: datasource=github-releases depName=aws/aws-emulator extractVersion=^v(?<version>.+)$
 ARG EMULATOR_VERSION=1.0.1111
 # renovate: datasource=github-releases depName=astral-sh/uv
-ARG UV_VERSION=0.13.13
+ARG UV_VERSION=0.13.14
 
 RUN curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip" -o /tmp/terraform.zip \
     && unzip /tmp/terraform.zip terraform -d /usr/local/bin \
