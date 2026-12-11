@@ -64,6 +64,10 @@ def build_server(local: bool) -> MCPServer:
         log_level="INFO" if local else "WARNING",  # hosted: never log request contents
         name="eksplane",
         title="Eksplane",
+        # The tool, prompt and resource lists never change while the server runs. Without this the SDK advertises
+        # listChanged and clients open a subscriptions/listen stream that stays open until the host's request
+        # timeout: one billed, failed minute per client connection.
+        subscriptions=False,
         description="How to try the Eksplane AWS/EKS platform without an AWS account, what is proven about it, its docs, and checks for configuration and Terraform plans.",
         instructions=INSTRUCTIONS + (LOCAL_INSTRUCTIONS if local else HOSTED_NOTE),
         website_url="https://eksplane.xyz",

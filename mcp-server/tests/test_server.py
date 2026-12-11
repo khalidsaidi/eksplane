@@ -528,6 +528,33 @@ class Protocol(unittest.TestCase):
             self.assertLess(time.monotonic() - start, 1.0)
             self.assertEqual(client.get("/health").status_code, 200)
 
+    def test_hosted_offers_no_change_stream(self):
+        """Clients on the 2026-07-28 protocol open subscriptions/listen when a server advertises listChanged; the
+        stream then stays open until the host's timeout. The server's lists never change, so it must not offer one."""
+        import time
+        from starlette.testclient import TestClient
+        from eksplane_mcp import hosted
+
+        meta = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientInfo": {"name": "test", "version": "1"},
+                "io.modelcontextprotocol/clientCapabilities": {}}
+
+        def post(client, method, params):
+            return client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": method, "params": {**params, "_meta": meta}},
+                               headers={"accept": "application/json, text/event-stream", "mcp-method": method,
+                                        "mcp-protocol-version": "2026-07-28"})
+
+        with TestClient(hosted.app(server.build_server(False))) as client:
+            capabilities = post(client, "server/discover", {}).json()["result"]["capabilities"]
+            for kind in ("tools", "prompts", "resources"):
+                self.assertFalse(capabilities[kind].get("listChanged"), kind)
+            self.assertFalse(capabilities["resources"].get("subscribe"))
+            start = time.monotonic()
+            got = post(client, "subscriptions/listen", {"notifications": {"toolsListChanged": True}})
+            self.assertLess(time.monotonic() - start, 1.0)
+            self.assertEqual(got.json()["error"]["code"], -32601)
+            self.assertEqual(len(post(client, "tools/list", {}).json()["result"]["tools"]), 12)
+
     def test_hosted_rate_limit_is_per_client(self):
         from starlette.testclient import TestClient
         from eksplane_mcp import hosted
