@@ -313,7 +313,7 @@ class Checkout(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root)
-        shutil.copytree(ROOT / "aws", self.root / "aws")
+        shutil.copytree(ROOT / "aws", self.root / "aws", ignore=shutil.ignore_patterns(".terraform", "__pycache__"))
 
     def configure(self, component, relative):
         for suffix in (".tfvars", "-backend.hcl"):

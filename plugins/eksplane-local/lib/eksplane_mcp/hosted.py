@@ -102,6 +102,11 @@ class Usage:
         client = client_name(user_agent)
         for method, tool in usage_events(body):
             self._print({"message": "mcp_usage", "method": method, "tool": tool, "client": client})
+        # Every message's method name at arrival, so a request that never completes can still be identified.
+        # Names only, and only well-formed ones; never parameters.
+        arrived = [m.get("method") if isinstance(m.get("method"), str) else "(response)" for m in rpc_messages(body)]
+        self._print({"message": "mcp_arrived", "client": client,
+                     "methods": [m if re.fullmatch(r"[A-Za-z0-9_/.-]{1,64}", m) or m == "(response)" else "(other)" for m in arrived][:20]})
         kind = analytics.traffic_class(client)
         if kind == "assistant" and self.today() <= HEADER_NAMES_UNTIL:  # temporary: header names, never values
             self._print({"message": "mcp_header_names", "client": client,
