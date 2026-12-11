@@ -1,6 +1,6 @@
 FROM ubuntu:26.04
 # renovate: datasource=github-tags depName=aws/aws-cli
-ARG AWSCLI_VERSION=2.43.6
+ARG AWSCLI_VERSION=2.43.7
 # renovate: datasource=github-releases depName=helm/helm extractVersion=^v(?<version>.+)$
 ARG HELM_VERSION=4.3.3
 # Package mirrors drop connections now and then; retry instead of failing the whole run.
