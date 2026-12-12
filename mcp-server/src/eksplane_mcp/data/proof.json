@@ -100,7 +100,7 @@
  "stood_in": "AWS's services are answered by an emulator and local adapters. Kubernetes, the controllers, the builds, the Helm releases and the application are real. See tests/integration/README.md for the limits.",
  "tested": {
   "add_on_charts": {
-   "aws-ebs-csi-driver": "2.69.0",
+   "aws-ebs-csi-driver": "2.70.0",
    "aws-efs-csi-driver": "5.0.0",
    "aws-for-fluent-bit": "0.2.1",
    "aws-load-balancer-controller": "3.7.1",
