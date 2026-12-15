@@ -103,7 +103,7 @@
    "aws-ebs-csi-driver": "2.70.0",
    "aws-efs-csi-driver": "5.0.0",
    "aws-for-fluent-bit": "0.2.1",
-   "aws-load-balancer-controller": "3.7.1",
+   "aws-load-balancer-controller": "3.8.0",
    "metrics-server": "3.14.0"
   },
   "eks_version_in_examples": "1.37",
