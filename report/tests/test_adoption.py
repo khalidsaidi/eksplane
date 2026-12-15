@@ -81,3 +81,43 @@ class Adoption(unittest.TestCase):
             self.assertNotIn("no results", body)
             self.assertNotIn("30 days", body)
             self.assertNotIn("Chrome", body)
+
+    def test_plugin_discovery_is_independent_of_exports_and_does_not_imply_use(self):
+        day = dt.date(2026, 12, 15)
+        def record(date, source, method, kind="assistant"):
+            return {"day":date, "class":kind, "client":"claude-code", "channel":source, "method":method}
+        logs = adoption.summarize([
+            record("2026-12-15","claude-plugin","initialize"),
+            record("2026-12-15","claude-plugin","tools/list"),
+            record("2026-12-15","claude-plugin","tools/call","internal"),
+            record("2026-12-15","unknown","tools/call"),
+            record("2026-12-14","unknown","tools/list")])
+        hog = adoption.summarize([record("2026-12-14","unknown","tools/list") for _ in range(4)]
+                                 + [record("2026-12-15","claude-plugin","tools/list")])
+        sources = {k:dict(ok=True, data=v, as_of="") for k,v in [("logs",logs),("posthog",hog)]}
+        adoption.reconcile(sources)
+        m = rules.build(day, sources)
+        self.assertIn(["Claude plugin","2026-12-15","1","1","0"], m["channels"])
+        self.assertIn(["Claude · source unknown","2026-12-15","0","0","1"], m["channels"])
+        self.assertIn(["Claude · source unknown","2026-12-14","0","4","0"], m["channels"])
+        self.assertEqual(m["daily"][0][-2:], ["—","—"])
+
+    def test_publisher_csv_keeps_exact_dates_and_rejects_partial_day(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            self.assertIsNone(adoption.publisher_export(folder, dt.date(2026,12,14)))
+            (folder/"plugin.csv").write_text(
+                "\ufeffsection,key,date,metric,value\n"
+                "range,,,computed_at,2026-12-14T09:00:00Z\n"
+                "range,,,data_through,2026-12-13\n"
+                "totals,,,installs,800\n"
+                "surface,claude_ai,2026-12-13,installs,3\n"
+                "surface,claude_ai,2026-12-14,installs,1\n"
+                "active_accounts,,2026-12-12,active_accounts,\n"
+                "active_accounts,,2026-12-13,active_accounts,0\n")
+            snapshot = adoption.publisher_export(folder, dt.date(2026,12,14))
+            self.assertEqual(snapshot["data"]["plugin"], {
+                "claude_ai_installs":{"2026-12-13":3}, "active_by_day":{"2026-12-13":0}})
+            self.assertIsNone(adoption.publisher_export(folder, dt.date(2026,12,21)))

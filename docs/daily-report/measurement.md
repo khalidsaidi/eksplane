@@ -8,8 +8,9 @@ selected to inspect the report artifact without delivering an issue.
 ## Which figures answer which questions?
 
 - **Claude.ai installs and active plugin accounts** come from the daily rows
-  of an optional Claude publisher export. A private archive can supply the
-  corresponding UTC dates. The scheduled workflow has no interactive login
+  of the optional [Claude publisher CSV exports](https://claude.com/docs/connectors/building/after-publishing.md#track-published-plugin-usage).
+  The private report reads only dated counts in `publisher/plugin.csv` and
+  `publisher/connector.csv`. Empty cells and days past the export cutoff remain unknown. The scheduled workflow has no interactive login
   and does not require a desktop or browser. Missing figures stay unavailable.
   The hosted server observes calls and handshakes independently of the export.
   It cannot count installations or identify people.
@@ -36,6 +37,11 @@ table shows each client's calls for the last seven dates. Tool outcomes, errors,
 website paths and local activity describe the report day alone. The report uses
 Edmonton dates for MCP and website activity and UTC dates for Claude and GitHub.
 The JSON artifact retains longer comparisons separately under `trends`.
+
+Each connection source has its own daily handshakes, tool-list requests and
+tool calls. The hosted service counts these independently of publisher data.
+Clients can list tools automatically. An unlabelled Claude request does not
+establish whether the caller installed the plugin or configured MCP directly.
 
 The URL parameter `via` distinguishes `claude-plugin`, `codex-plugin`,
 `openai-plugin`, `registry`, `site`, `guide` and explicitly marked `direct`.

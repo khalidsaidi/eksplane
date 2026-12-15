@@ -1,11 +1,13 @@
 """Daily aggregate measurements. Request-scoped keys live only during collection."""
 from collections import Counter, defaultdict
+import csv
 import datetime as dt
 import json
 
 from . import config
 
 FIRST_FULL_DAY = "2026-12-07"
+FIRST_CHANNEL_DAY = "2026-12-15"  # Source labels and Cloud Run tools/list started partway through Dec 14.
 TOOLS = {"try_eksplane", "what_is_tested", "release_info", "search_docs", "list_components",
          "describe_inputs", "check_tfvars", "check_chart_values", "review_plan", "get_example",
          "upgrade_notes", "explain_trial_result"}
@@ -111,25 +113,47 @@ def reconcile(sources):
         logs["comparison"] = {"matched": len(a & b), "logs_only": len(a - b), "posthog_only": len(b - a)}
 
 
+def publisher_export(directory, day):
+    """Only dated rows from Anthropic's Usage exports. Never infer installs from connections."""
+    series = {
+        "plugin": {("surface", "claude_ai", "installs"): "claude_ai_installs",
+                   ("active_accounts", "", "active_accounts"): "active_by_day"},
+        "connector": {("history", "", "users"): "callers_by_day", ("history", "", "calls"): "calls_by_day"},
+    }
+    daily = {"plugin": {}, "connector": {}}
+    computed = []
+    for product, fields in series.items():
+        path = directory / (product + ".csv")
+        if not path.exists():
+            continue
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        metadata = {r["metric"]: r["value"] for r in rows if not r["date"] and
+                    r["section"] == ("range" if product == "plugin" else "history")}
+        computed.append(dt.datetime.fromisoformat(metadata["computed_at"].replace("Z", "+00:00")))
+        through = dt.date.fromisoformat(metadata["data_through"]) if product == "plugin" else day
+        for row in rows:
+            name = fields.get((row["section"], row["key"], row["metric"]))
+            if not name or not row["date"] or not row["value"]:
+                continue
+            date = dt.date.fromisoformat(row["date"])
+            if not day - dt.timedelta(days=6) <= date <= min(day, through):
+                continue
+            values = daily[product].setdefault(name, {})
+            if not row["value"].isdecimal() or date.isoformat() in values:
+                raise ValueError("Invalid or repeated daily count")
+            values[date.isoformat()] = int(row["value"])
+    if computed and any(daily.values()):
+        return dict(ok=True, data=daily, as_of=min(computed).astimezone(dt.timezone.utc).isoformat(), error=None)
+
+
 def attach(sources, directory, day):
-    path = directory / "publisher/claude.json"
-    if path.is_file():
-        try:
-            publisher = json.loads(path.read_text())
-            through = dt.date.fromisoformat(publisher["through"])
-            if through >= day - dt.timedelta(days=6):
-                daily = {}
-                for section, metrics in (("plugin", ("claude_ai_installs","active_by_day")),
-                                         ("connector", ("callers_by_day",))):
-                    daily[section] = {}
-                    for metric in metrics:
-                        values = publisher.get(section, {}).get(metric, {})
-                        daily[section][metric] = {key:value for key,value in values.items()
-                                                  if day-dt.timedelta(days=6) <= dt.date.fromisoformat(key) <= min(day, through)
-                                                  and type(value) is int and value >= 0}
-                sources["claude"] = dict(ok=True, data=daily, as_of=publisher["observed_at"], error=None)
-        except (ValueError, KeyError, TypeError, AttributeError):
-            sources["claude"] = dict(ok=False, data=None, as_of="", error="Malformed Claude publisher snapshot")
+    try:
+        snapshot = publisher_export(directory / "publisher", day)
+        if snapshot:
+            sources["claude"] = snapshot
+    except (ValueError, KeyError, TypeError, AttributeError, OSError, csv.Error):
+        sources["claude"] = dict(ok=False, data=None, as_of="", error="Invalid Claude publisher export")
     series = {}
     for offset in range(59, -1, -1):
         date = day - dt.timedelta(days=offset)
@@ -195,6 +219,44 @@ def publisher(builder):
                                 "account" + ("" if active == 1 else "s") + " across surfaces (UTC).")
 
 
+def channel_activity(builder, logs, ph):
+    """Show what reached the hosted service, even if a client only discovered tools."""
+    prior, end = builder.days[-2:]
+    events = Counter()
+    for day in (prior, end):
+        # The old server reported tools/list only to PostHog. Never add two
+        # providers' copies of the same request or extrapolate a partial day.
+        discovery = ph if day < FIRST_CHANNEL_DAY else logs or ph
+        for method, data in (("initialize", logs or ph), ("tools/list", discovery), ("tools/call", logs or ph)):
+            for row in (data or {}).get("channels", []):
+                if row["day"] != day or row["method"] != method:
+                    continue
+                channel = row["channel"]
+                if channel == "unknown":
+                    channel = "Claude · source unknown" if row["client"].lower().startswith("claude") else "Other · source unknown"
+                events[day, channel, method] += row["n"]
+
+    channels = {channel for _, channel, _ in events}
+    if end >= FIRST_CHANNEL_DAY:
+        channels.add("claude-plugin")
+    names = {"claude-plugin": "Claude plugin", "codex-plugin": "Codex plugin", "openai-plugin": "OpenAI plugin",
+             "registry": "MCP Registry", "site": "Website", "guide": "Guide", "direct": "Direct MCP"}
+    for channel in sorted(channels, key=lambda c: (c != "claude-plugin", c)):
+        for day in (end, prior):
+            if day < FIRST_FULL_DAY:
+                continue
+            present = any(d == day and c == channel for d, c, _ in events)
+            if not present and day < FIRST_CHANNEL_DAY and channel in names:
+                continue
+            values = [str(events[day, channel, method]) for method in ("initialize", "tools/list", "tools/call")]
+            if day < FIRST_CHANNEL_DAY and not ph:
+                values[1] = "—"
+            label = names.get(channel, channel)
+            if day < FIRST_CHANNEL_DAY and channel in names:
+                label += " (partial)"
+            builder.channels.append([label, day, *values])
+
+
 def usage(builder):
     logs, ph = builder.data("logs"), builder.data("posthog")
     chosen = logs or ph
@@ -243,12 +305,7 @@ def usage(builder):
                     "Connections can be automatic.", "Verify the trial prompt and plugin setup with a tagged test.",
                     config.SITE, "30 min", "You", "blocks", "today", "get-users")
 
-    distribution = Counter()
-    for r in chosen.get("channels", []):
-        if r["day"] in (prior, end) and r["method"] == "tools/call":
-            distribution[r["day"],r["channel"]] += r["n"]
-    for channel in sorted({c for _,c in distribution}):
-        daily_row(builder, "Calls via " + channel, distribution[end,channel], distribution[prior,channel], source)
+    channel_activity(builder, logs, ph)
     by_tool = defaultdict(Counter)
     for r in chosen.get("outcomes", []):
         if r["day"] == end:

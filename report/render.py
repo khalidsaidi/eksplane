@@ -19,6 +19,9 @@ def _date_label(iso):
     return d.strftime("%A, %B ") + str(d.day)
 
 
+CHANNELS = ["Connection source", "Date", "Handshakes", "Tool lists", "Tool calls"]
+CHANNEL_NOTE = ("Clients may connect and list tools automatically. Only labelled requests identify the plugin. "
+                "Older plugins and direct connections can look identical.")
 DAILY = ["Date", "Claude calls", "OpenAI calls", "Other calls", "Claude.ai installs", "Active plugin accounts"]
 DAILY_NOTE = "Calls exclude tagged tests, probes and suspected reviews. Calls use Edmonton dates and Claude exports use UTC. A dash means unavailable."
 
@@ -60,6 +63,12 @@ def html_report(m):
         f"<tr><td style='{td};font-weight:600'>{esc(s)}</td><td style='{td}'>{esc(y)}</td>"
         f"<td style='{td};color:#555'>{esc(c)}</td><td style='{td};font-family:monospace;letter-spacing:1px'>{esc(t)}</td>"
         f"<td style='{td};color:#777;font-size:12px'>{esc(src)}</td></tr>" for s, y, c, t, src in m["funnel"])
+    channels = ""
+    if m["channels"]:
+        channel_rows = "".join("<tr>" + "".join(f"<td style='{td}'>{esc(v)}</td>" for v in row)
+                               + "</tr>" for row in [CHANNELS, *m["channels"]])
+        channels = (f"<div style='{h2}'>Hosted MCP activity</div><table style='border-collapse:collapse;font-size:13px'>"
+                    f"{channel_rows}</table><p>{CHANNEL_NOTE}</p>")
     daily = ""
     if len(m["daily"]) > 1:
         daily_rows = "".join("<tr>" + "".join(f"<td style='{td}'>{esc(v)}</td>" for v in row)
@@ -84,7 +93,7 @@ def html_report(m):
 <div style="margin:8px 0 12px;font-size:18px;font-weight:600;line-height:1.35">{esc(m['headline'])}</div>
 <div>{chips}</div>
 <table width="100%" style="border-collapse:collapse;font-size:14px"><tr>{header}</tr>{rows}</table>
-{insights}{stuck}{daily}
+{insights}{channels}{stuck}{daily}
 <div style="{h2}">Actions</div>{acts}
 {wins}{clear}
 <div style="{h2}">Sources</div>
@@ -103,6 +112,8 @@ def text_report(m):
     widths = [max(len(row[i]) for row in activity) for i in range(5)]
     out += ["  ".join(value.ljust(widths[i]) for i,value in enumerate(row)).rstrip() for row in activity]
     out += ["", *m["insights"], ""]
+    if m["channels"]:
+        out += ["HOSTED MCP ACTIVITY", " | ".join(CHANNELS)] + [" | ".join(row) for row in m["channels"]] + [CHANNEL_NOTE, ""]
     if len(m["daily"]) > 1:
         out += ["DAY BY DAY", " | ".join(DAILY)] + [" | ".join(row) for row in m["daily"]] + [DAILY_NOTE, ""]
     out.append("ACTIONS")
@@ -141,6 +152,10 @@ def markdown_report(m, mention=None):
     out += ["| " + " | ".join(day_columns(m)) + " |", "|---|---:|---:|---:|---|"]
     out += ["| " + " | ".join(_md(v) for v in row) + " |" for row in m["funnel"]]
     out += [""] + [f"- {line}" for line in m["insights"]] + [""]
+    if m["channels"]:
+        out += ["## Hosted MCP activity", "", "| " + " | ".join(CHANNELS) + " |", "|---|---|---:|---:|---:|"]
+        out += ["| " + " | ".join(row) + " |" for row in m["channels"]]
+        out += ["", CHANNEL_NOTE, ""]
     if len(m["daily"]) > 1:
         out += ["## Day by day", "", "| " + " | ".join(DAILY) + " |", "|---|---:|---:|---:|---:|---:|"]
         out += ["| " + " | ".join(row) + " |" for row in m["daily"]]

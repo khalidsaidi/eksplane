@@ -17,6 +17,7 @@ def plural(n, word, many=None):
 class Builder:
     def __init__(self, day, sources, previous=None, history=None):
         self.history = history or {}
+        self.channels = []
         self.insights, self.trends, self.previous_calls, self.daily = [], {}, None, []
         self.day, self.sources, self.previous = day, sources, previous or {}
         self.actions, self.chips, self.wins, self.clear, self.funnel, self.stuck = [], [], [], [], [], []
@@ -263,7 +264,7 @@ class Builder:
                 headline += " " + ", ".join(f"{c} ({k})" for c,k in sorted(self.headline_clients.items())) + "."
         if self.actions and self.actions[0]["kind"] == "Act":
             headline += " " + self.actions[0]["title"] + "."
-        return {"daily": self.daily, "trends": self.trends, "insights": self.insights, "date": self.day.isoformat(), "subject": subject, "headline": headline, "chips": self.chips[:4],
+        return {"channels": self.channels, "daily": self.daily, "trends": self.trends, "insights": self.insights, "date": self.day.isoformat(), "subject": subject, "headline": headline, "chips": self.chips[:4],
                 "actions": self.actions, "funnel": self.funnel, "stuck": self.stuck, "wins": self.wins[:3],
                 "clear": self.clear, "sources": {k: {"ok": v["ok"], "as_of": v["as_of"], "error": v.get("error"), "skipped": v.get("skipped")}
                                                  for k, v in self.sources.items()}}
