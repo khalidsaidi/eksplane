@@ -4,7 +4,7 @@ import csv
 import datetime as dt
 import json
 
-from . import config
+from . import claude_org, config
 
 FIRST_FULL_DAY = "2026-12-07"
 FIRST_CHANNEL_DAY = "2026-12-15"  # Source labels and Cloud Run tools/list started partway through Dec 14.
@@ -219,6 +219,22 @@ def publisher(builder):
                                 "account" + ("" if active == 1 else "s") + " across surfaces (UTC).")
 
 
+def organization(builder):
+    """Organization figures are never added to or subtracted from publisher or hosted totals."""
+    data = builder.data("claude_org")
+    if not data:
+        return
+    prior, end = builder.days[-2:]
+    for name in claude_org.PLUGINS:
+        current = data[end]["plugins"].get(name, {})
+        previous = data[prior]["plugins"].get(name, {})
+        if current or previous:
+            for metric, label in (("install_count", "installers"), ("invocation_count", "invocations")):
+                daily_row(builder, f"{name} {label}", current.get(metric), previous.get(metric), "Our Claude organization, UTC")
+    if data[end]["status"] != "reported":
+        builder.insights.append(f"Our Claude organization · {data[end]['status']}. Marketplace counts are separate.")
+
+
 def channel_activity(builder, logs, ph):
     """Show what reached the hosted service, even if a client only discovered tools."""
     prior, end = builder.days[-2:]
@@ -258,6 +274,7 @@ def channel_activity(builder, logs, ph):
 
 
 def usage(builder):
+    organization(builder)
     logs, ph = builder.data("logs"), builder.data("posthog")
     chosen = logs or ph
     prior, end = builder.days[-2:]

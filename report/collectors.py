@@ -8,7 +8,7 @@ import socket
 import ssl
 import time
 
-from . import adoption, config
+from . import adoption, claude_org, config
 
 UTC = dt.timezone.utc
 
@@ -463,6 +463,8 @@ COLLECTORS = {"logs": logs, "posthog": posthog, "sentry": sentry, "gcp": gcp, "s
 def collect(day, http=None, only=None):
     http = http or Http()
     sources = {name: _result(fn, http, day) for name, fn in COLLECTORS.items() if not only or name in only}
+    if os.environ.get("ANTHROPIC_ANALYTICS_KEY") and (not only or "claude_org" in only):
+        sources["claude_org"] = _result(claude_org.collect, http.client, day)
     adoption.reconcile(sources)
     return sources
 

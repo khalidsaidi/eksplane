@@ -14,6 +14,11 @@ selected to inspect the report artifact without delivering an issue.
   and does not require a desktop or browser. Missing figures stay unavailable.
   The hosted server observes calls and handshakes independently of the export.
   It cannot count installations or identify people.
+- **Our organization** is optional. The [Claude analytics API](https://platform.claude.com/docs/en/api/organization/analytics/plugins/list)
+  uses a scoped `ANTHROPIC_ANALYTICS_KEY` for aggregate daily installer and
+  invocation counts. These figures cover only that organization. A single
+  account can use both plugins. No per-member data is requested, and no
+  organization count is subtracted from marketplace figures or MCP requests.
 - **Discovery and intent** include search impressions and clicks, GitHub visits
   and clones, site views, referral categories, movement between pages and copies
   of setup or trial instructions. Automated clients can contribute to these
