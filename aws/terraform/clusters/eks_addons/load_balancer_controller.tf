@@ -3,7 +3,7 @@ resource "helm_release" "aws_load_balancer_controller" {
   namespace  = "kube-system"
   repository = "https://aws.github.io/eks-charts"
   chart      = "aws-load-balancer-controller"
-  version    = "3.7.1"
+  version    = "3.8.0"
 
   set = [
     { name = "clusterName", value = data.terraform_remote_state.eks.outputs.eks_cluster_id },
