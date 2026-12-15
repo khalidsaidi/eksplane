@@ -20,10 +20,37 @@ def allowed(value, choices):
     return value if value in choices else "unknown"
 
 
+def label_checks(records):
+    """Mark documented owner traffic and isolate possible evaluation sequences without identifying callers."""
+    candidates = []
+    review = ["try_eksplane", "what_is_tested", "check_tfvars", "review_plan", "search_docs"]
+    for r in records:
+        if r.get("class") != "assistant" or r.get("method") != "tools/call":
+            continue
+        instant = r.get("micros")
+        if instant is None:
+            continue
+        if (r["client"] == "Claude-User" and r["tool"] == "release_info" and
+                dt.datetime.fromtimestamp(instant / 1e6, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S") == "2026-12-06T22:44:31"):
+            # The launch audit records this single owner check in docs/daily-report/audit.md.
+            r.update({"class": "internal", "purpose": "owner"})
+        if r["client"] != "openai-mcp":
+            continue
+        candidates.append(r)
+        candidates = candidates[-6:]
+        for size in (5, 6):
+            recent = candidates[-size:]
+            if ([e["tool"] for e in recent] == review + ["search_docs"] * (size - 5)
+                    and instant - recent[0]["micros"] < 90_000_000):
+                for event in recent:
+                    event.update({"class": "review", "purpose": "possible_review"})
+
+
 def summarize(records):
     """Use one record per RPC, with completion data when present. Never infer a person from a client."""
+    label_checks(records)
     calls, connects, outcomes, routes, excluded, website = (Counter() for _ in range(6))
-    local, marked = Counter(), Counter()
+    local, marked, failing, verdicts = (Counter() for _ in range(4))
     seen, ids = set(), set()
     duplicates = 0
     for r in records:
@@ -53,6 +80,10 @@ def summarize(records):
         elif method == "tools/call":
             tool = allowed(r.get("tool"), TOOLS)
             calls[day, client] += 1
+            for field in r.get("failing_inputs") or []:
+                failing[day,field] += 1
+            if r.get("verdict"):
+                verdicts[day,r["verdict"]] += 1
             outcomes[day, tool, allowed(r.get("outcome"), OUTCOMES)] += 1
         routes[day, channel, client, method] += 1
 
@@ -65,6 +96,8 @@ def summarize(records):
         "outcomes": rows(outcomes, "day tool outcome"),
         "marked": rows(marked, "day channel method purpose"),
         "excluded": rows(excluded, "day class method"),
+        "validation": rows(failing, "day field"),
+        "plan_results": rows(verdicts, "day verdict"),
         "local": rows(local, "day source activity previous tool outcome"),
         "web_events": rows(website, "day action page referrer previous"),
         "duplicates": duplicates, "_event_ids": ids,
@@ -174,6 +207,19 @@ def publisher(builder):
     builder.insights.append(f"Claude connector · {c['attempted_30d']} accounts attempted, {c['connected_30d']} connected, "
                             f"{c['calling_30d']} used a tool in 30 days. Direct Claude Code calls can bypass the proxy. "
                             "These accounts cannot be joined to plugin installs or server requests.")
+    if "calls_30d" in c:
+        daily = c.get("callers_by_day", {})
+        active_days = sum(n > 0 for n in daily.values())
+        note = f"Claude reports {c['calls_30d']} connector calls in 30 days."
+        if daily:
+            note += (f" Tool activity appears on {active_days} UTC days through {max(daily)}. "
+                     "The daily chart lags the account totals.")
+        if c["calling_30d"] == 1 and active_days > 1:
+            note += " Consistent with one returning account, possibly our own."
+        builder.insights.append(note)
+    if c["connected_30d"] and c["calling_30d"] < c["connected_30d"]:
+        builder.stuck.append(f"At least {c['connected_30d']-c['calling_30d']} connected Claude accounts had no recorded tool use in 30 days. "
+                             "Automatic setup is possible. The reason is unknown.")
     if p["installers"] >= 10 and p["installers"] >= 10 * p["active_28d"]:
         builder.act("Watch", "Check the first use after installation",
                     f"{p['installers']} lifetime installers and {p['active_28d']} active accounts over 28 days.",
@@ -251,18 +297,25 @@ def usage(builder):
                            ("parse_error","unreadable inputs"),("unknown","calls missing an outcome")]:
             if by_outcome[kind]:
                 builder.stuck.append(f"{by_outcome[kind]} {label} over 7 days.")
-    if isinstance(chosen.get("failing"), dict) and chosen["failing"]:
-        builder.stuck.append("Frequent validation findings · " + ", ".join(f"{k} ({n})" for k,n in chosen["failing"].items()))
-    if isinstance(chosen.get("verdicts"), dict) and chosen["verdicts"]:
-        builder.insights.append("Plan verdicts · " + ", ".join(f"{k} ({n})" for k,n in chosen["verdicts"].items()))
-    if any(r["day"] in days[1:] and r["channel"] == "unknown" for r in chosen.get("channels", [])):
-        builder.insights.append("Unlabelled connections include older clients. Tool-list counts are partial until a full week of new instrumentation.")
+    for key,field,label in [("validation","field","Frequent validation findings"),("plan_results","verdict","Plan verdicts")]:
+        values = Counter()
+        for r in chosen.get(key, []):
+            if r["day"] in days[1:]:
+                values[r[field]] += r["n"]
+        if values:
+            builder.insights.append(label + " · " + ", ".join(f"{k} ({n})" for k,n in values.most_common(5)))
+    if days[1] < "2026-12-15" and chosen.get("channels"):
+        builder.insights.append("Source labels and Cloud Run tool-list measurements began on 14 December. Earlier values are incomplete.")
     if connections[end] and not counts[end]:
         builder.stuck.append("Handshakes but no assistant tool calls on the report day. Individual drop-off is unknown.")
     excluded = Counter()
     for r in chosen.get("excluded", []):
         if r["day"] in days[1:] and r["method"] == "tools/call":
             excluded[r["class"]] += r["n"]
+    possible = sum(r["n"] for r in chosen.get("marked", []) if r["purpose"] == "possible_review" and r["day"] in days[1:])
+    if possible:
+        builder.insights.append(f"{possible} OpenAI calls followed the submission test sequence within 90 seconds. "
+                                "Shown separately as possible evaluation traffic. The caller is unverified.")
     if excluded:
         builder.insights.append("Excluded tool calls over 7 days · " + ", ".join(f"{k} {v}" for k,v in sorted(excluded.items()))
                                 + ". Uptime probes are filtered before counting.")

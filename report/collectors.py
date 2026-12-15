@@ -82,7 +82,7 @@ def posthog(http, day):
            properties.previous AS previous, properties.source AS source, properties.activity AS activity, properties.hit AS hit, toString(properties.ok) AS ok,
            properties.error_class AS error_class
            FROM events WHERE {window} AND (event IN ('mcp_tool_call','site_usage','local_usage')
-           OR (event='mcp_request' AND properties.method IN ('initialize','tools/list','prompts/get')))
+           OR (event='mcp_request' AND properties.method='initialize' AND properties.class IN ('assistant','internal','review')))
            AND coalesce(properties.class,'') != 'monitor'
            AND coalesce(properties.client,'') != 'GoogleStackdriverMonitoring-UptimeChecks'
            """
@@ -96,6 +96,7 @@ def posthog(http, day):
             cursor = f" AND (toUnixTimestamp64Micro(timestamp), toString(uuid)) > ({micros}, '{event_uuid}')"
         page = _hogql(http, sql + cursor + " ORDER BY timestamp, toString(uuid) LIMIT 5000")
         for r in page:
+            r["micros"] = int(r["micros"])
             r["class"] = r["kind"]
             if r["event"] == "local_usage":
                 r["method"] = "local"
@@ -108,6 +109,24 @@ def posthog(http, day):
         if len(page) < 5000:
             break
     data = adoption.summarize(records)
+    # Discovery dominates request volume. Aggregate it at the provider and keep
+    # tool calls separate so the digest does not export every listing request.
+    lists = _hogql(http, f"""SELECT toString({d}) AS day, properties.client AS client,
+           properties.channel AS channel, properties.class AS kind, properties.method AS method,
+           properties.purpose AS purpose, count() AS n FROM events
+           WHERE {window} AND event='mcp_request' AND properties.method IN ('tools/list','prompts/get')
+           AND properties.class IN ('assistant','internal','review')
+           GROUP BY day, client, channel, kind, method, purpose LIMIT 1000""")
+    for row in lists:
+        kind = row.pop("kind")
+        row["channel"] = adoption.allowed(row["channel"], adoption.CHANNELS)
+        if kind == "assistant" and row["client"] in adoption.CLIENTS:
+            row.pop("purpose")
+            data["channels"].append(row)
+        elif kind in {"internal", "review"}:
+            row.pop("client")
+            data["marked"].append(row)
+
     # The pre-upgrade website used a browser SDK. Keep its counts separate from new first-party measurements.
     data["site"] = _hogql(http, f"""SELECT toString({d}) AS day, countIf(event = '$pageview') AS views,
            countIf(event LIKE 'copy_config%') AS copies, countIf(event LIKE 'open_%') AS opens
@@ -232,9 +251,7 @@ def logs(http, day):
                       'AND jsonPayload.message=("mcp_usage" OR "mcp_outcome" OR "site_usage" OR "local_usage") '
                       'AND NOT jsonPayload.client:"Stackdriver" AND NOT jsonPayload.class="monitor" '
                       f'AND timestamp>="{start.isoformat()}" AND timestamp<"{end.isoformat()}"'}
-    from collections import Counter
     records, outcomes, seen = [], {}, set()
-    failing, verdicts = Counter(), Counter()
     legacy = {}
     while True:
         page = http.post("https://logging.googleapis.com/v2/entries:list", json=body, headers=_auth(token)).json()
@@ -246,7 +263,7 @@ def logs(http, day):
             p = e.get("jsonPayload") or {}
             when = dt.datetime.fromisoformat(e["timestamp"].replace("Z", "+00:00")).astimezone(tz).date().isoformat()
             client = str(p.get("client") or "unknown")[:40]
-            p.update(day=when)
+            p.update(day=when, micros=int(dt.datetime.fromisoformat(e["timestamp"].replace("Z", "+00:00")).timestamp()*1e6))
             p["class"] = p.get("class") or traffic_class(client)
             if client.startswith("eksplane-"):
                 p["class"] = "internal"
@@ -255,29 +272,31 @@ def logs(http, day):
             if p.get("message") == "site_usage":
                 p["method"] = "site"
             if p.get("message") == "mcp_outcome":
-                if p["class"] == "assistant" and when > (day - dt.timedelta(days=7)).isoformat():
-                    failing.update(p.get("failing_inputs") or [])
-                    if p.get("verdict"):
-                        verdicts[p["verdict"]] += 1
                 if p.get("event_id"):
-                    outcomes[p["event_id"]] = p.get("outcome")
+                    outcomes[p["event_id"]] = p
                 else:
                     # Old requests have no join key. Reconcile aggregates only, never invent sessions.
                     kind = ("error" if p.get("error_class") else "no_result" if p.get("hit") == "none"
                             else "success" if p.get("ok") else "findings")
-                    legacy.setdefault((when, client, p.get("tool")), []).append(kind)
+                    legacy.setdefault((when, client, p.get("tool")), []).append(dict(p,outcome=kind))
                 continue
             records.append(p)
         if not page.get("nextPageToken"):
             break
         body["pageToken"] = page["nextPageToken"]
     for r in records:
+        if r.get("method") != "tools/call":
+            continue
         if r.get("event_id"):
-            r["outcome"] = outcomes.get(r["event_id"])
-        elif r.get("method") == "tools/call":
+            result = outcomes.get(r["event_id"], {})
+        else:
             bucket = legacy.get((r["day"], r.get("client"), r.get("tool")))
-            r["outcome"] = bucket.pop() if bucket else "unknown"
-    return dict(adoption.summarize(records), failing=dict(failing.most_common(5)), verdicts=dict(verdicts))
+            result = bucket.pop(0) if bucket else {}
+        r["outcome"] = result.get("outcome")
+        r["failing_inputs"] = result.get("failing_inputs")
+        r["verdict"] = result.get("verdict")
+    data = adoption.summarize(records)
+    return data
 
 
 def search(http, day):
