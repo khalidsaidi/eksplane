@@ -1,8 +1,8 @@
 # Controller IAM policies
 
-The `prod` and `non-prod` policy files use the upstream policy for AWS Load Balancer Controller **v3.7.1**, matching chart **3.7.1** in `load_balancer_controller.tf`.
+The `prod` and `non-prod` policy files use the upstream policy for AWS Load Balancer Controller **v3.8.0**, matching chart **3.8.0** in `load_balancer_controller.tf`.
 
-Source: https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.7.1/docs/install/iam_policy.json
+Source: https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.8.0/docs/install/iam_policy.json
 
 The policy covers the controller's AWS integrations, including ACM certificate discovery and optional ALB authentication. These are controller capabilities, not bundled application services. Keep the policy aligned when changing the controller version. The upstream Apache 2.0 license is included in `LICENSE.aws-load-balancer-controller`.
 
