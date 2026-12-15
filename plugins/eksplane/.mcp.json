@@ -2,7 +2,7 @@
   "mcpServers": {
     "eksplane": {
       "type": "http",
-      "url": "https://eksplane.xyz/mcp"
+      "url": "https://eksplane.xyz/mcp?via=claude-plugin"
     }
   }
 }

@@ -1,8 +1,14 @@
-Eksplane · 3 actions · first tool call from openai-mcp · all healthy
+Eksplane · 3 actions · 4 tool calls yesterday · all healthy
 
-Yesterday assistants made 4 real tool calls (Claude-User 3, openai-mcp 1). Most important: eks could not be read.
+4 assistant-labelled tool calls (Claude-User 3, openai-mcp 1). Most important: eks could not be read.
 
-Since yesterday: First tool call from openai-mcp
+ADOPTION
+Claude publisher figures unavailable. Installers and returning accounts are unknown.
+Assistant-labelled calls, including possible owner activity and unmarked evaluations. 1d 4 (prior period incomplete) · 7d insufficient history · 30d insufficient history. Each comparison uses the immediately preceding period.
+Capabilities over 7 days · check_tfvars 1 findings · release_info 2 success · search_docs 1 no result
+Only PostHog available. Cross-provider reconciliation unavailable.
+No distribution source was recorded for this week's assistant calls. Direct and legacy traffic may overlap.
+No verified link from a visit to an install, a particular person or a deployment. Local activity without explicit opt-in is unmeasured.
 
 ACTIONS
 1. [WATCH] eks could not be read
@@ -29,26 +35,20 @@ ACTIONS
    5 min · You
 
 
-FUNNEL (yesterday vs the 7 days before)
-  Seen · referrers (7 d)       chatgpt.com 3, www.google.com 2  [site page views by referring domain]
-  Evaluated · site visitors    9  (vs 0.0/day)  ▁▁▁▁▁▁▁█  [PostHog, cookieless daily uniques]
-  Installed · copied install   2  (vs 0.0/day)  ▁▁▁▁▁▁▁█  [copy events on eksplane.xyz]
-  Installed · connections      5  (vs 0.3/day)  ▁▁▁▁▁▁▃█  [MCP initialize from assistants]
-  Activated · tool calls       4 (Claude-User 3, openai-mcp 1)  (vs 0.3/day)  ▁▁▁▁▁▁▄█  [assistant tool calls (PostHog)]
-  Got value · passed           3  (vs 0.3/day)  ▁▁▁▁▁▁▅█  [calls whose result was usable (PostHog)]
-  Came back · active days      Claude-User 2/7, openai-mcp 1/7  [days in the last 7 with a real tool call, by assistant]
+ACTIVITY (report day vs previous 7 days)
+  MCP handshakes               5  (vs 0.3/day)  ▁▁▁▁▁▁▃█  [PostHog, assistant clients]
+  MCP tool calls               4 (Claude-User 3, openai-mcp 1)  (vs 0.3/day)  ▁▁▁▁▁▁▄█  [PostHog]
+  Site page views              14  (vs 0.0/day)  ▁▁▁▁▁▁▁█  [page loads, including possible automation]
+  Setup and trial copies       2  (vs 0.0/day)  ▁▁▁▁▁▁▁█  [intent only]
   Evaluated · GitHub visitors  7  (vs 4.4/day)  ▁▁▁▁▁█▂▂  [GitHub traffic, ~1 day lag]
+  GitHub clones                30  [UTC day, includes automation]
   Spread                       1 star · 0 forks · 1 mention  [GitHub; mentions = code search for the domain]
 
-WHERE PEOPLE GET STUCK
-  - check_tfvars: 1 of 2 checks found problems
-  - search_docs: 1 search found nothing
-  - Most failing inputs (7 d): availability_zones 2, route53_zone_id 1
+FINDINGS AND GAPS
+  - 1 checks returned validation findings. The checks ran successfully.
+  - 1 empty searches over 7 days.
 
-WINS
-  - First real tool call from openai-mcp.
-
-OK · All clear: unattributed: 4 script and 864 crawler calls, CI green, 0 security alerts, server 0.3.0 = latest release, MCP Registry 0.3.0 active, uptime 100% (140 ms), spend ~$0.05/day, 0 new errors (0 unresolved), TLS 85 d, domain 360 d
+OK · All clear: CI green, 0 security alerts, server 0.3.0 = latest release, MCP Registry 0.3.0 active, uptime 100% (140 ms), spend ~$0.05/day, 0 new errors (0 unresolved), TLS 85 d, domain 360 d
 
 SOURCES
   posthog: read 13:31 UTC
@@ -61,4 +61,4 @@ SOURCES
   expiry: read 13:31 UTC
   eks: failed: HTTPStatusError: 503 Service Unavailable
 
-posthog: https://us.posthog.com/project/795804 · sentry: https://sentry.io/issues/ · uptime: https://console.cloud.google.com/monitoring/uptime?project=eksplane-prod-fb7c7f · billing: https://console.cloud.google.com/billing · repo: https://github.com/khalidsaidi/eksplane
+plugin: https://claude.ai/directory/manage/plugins/4e392b87-cc89-41b0-8d57-998cd5a66ac9?tab=usage · connector: https://claude.ai/directory/manage/eksplane?tab=usage · posthog: https://us.posthog.com/project/795804 · sentry: https://sentry.io/issues/ · uptime: https://console.cloud.google.com/monitoring/uptime?project=eksplane-prod-fb7c7f · billing: https://console.cloud.google.com/billing · repo: https://github.com/khalidsaidi/eksplane

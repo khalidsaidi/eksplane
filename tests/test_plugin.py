@@ -38,7 +38,10 @@ class Manifests(unittest.TestCase):
                 self.assertEqual(json.loads(manifest.read_text())["version"], version, manifest)
             self.assertTrue((plugin / ".claude-plugin/icon.png").is_file())
         hosted = json.loads((PLUGIN / ".mcp.json").read_text())["mcpServers"]["eksplane"]
-        self.assertEqual(hosted, {"type": "http", "url": "https://eksplane.xyz/mcp"})
+        self.assertEqual(hosted, {"type": "http", "url": "https://eksplane.xyz/mcp?via=claude-plugin"})
+        manifest = json.loads((PLUGIN / ".codex-plugin/plugin.json").read_text())
+        codex_hosted = json.loads((PLUGIN / manifest["mcpServers"]).read_text())["mcpServers"]["eksplane"]
+        self.assertEqual(codex_hosted["url"], "https://eksplane.xyz/mcp?via=codex-plugin")
         self.assertFalse(any((PLUGIN / name).exists() for name in ("hooks", "lib", "server.py", "uv.lock")),
                          "the directory plugin ships no local code")
         local = json.loads((LOCAL / ".mcp.json").read_text())["mcpServers"]["eksplane-local"]

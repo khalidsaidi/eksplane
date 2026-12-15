@@ -17,23 +17,25 @@
     <p class="lead">No accounts, no ads, no cookies, nothing sold.</p>
 
     <h2>This website</h2>
-    <p>The pages are static files and set no cookies. To count visits, the pages send <a href="https://posthog.com">PostHog</a> (United States) a page view and a few named clicks, such as "copied the Claude install command" or "opened the repository". PostHog counts visitors in cookieless mode: it combines the IP address and browser details with a value that is reset every day, so visits on different days cannot be linked and nothing is stored in your browser. There is no session recording.</p>
+    <p>Our site counts page views, broad referral categories, clicks and copies of setup instructions. Your browser sends only predefined categories to Eksplane. We do not collect the selected text, full URLs or query strings in analytics. We do not fingerprint visitors, store browser identifiers or record sessions. Global Privacy Control and Do Not Track disable these measurements.</p>
 
     <h2>The MCP server</h2>
     <p>When an AI assistant uses the server at <code>/mcp</code>, it sends the tool's inputs, for example a tfvars file or a Terraform plan to check. The server checks them in memory, returns the result and keeps nothing. It doesn't store, log or share what you send, and doesn't use it to train anything.</p>
     <p>Our hosting provider, Google Cloud, keeps standard request logs (time, path, response code, IP address and user agent) for about 30 days for operations and abuse prevention. Request contents are not logged. To enforce rate limits, the server counts requests per IP address in memory for one minute.</p>
-    <p>To see how the tools are used, the server records, for each request, the method, the tool's name, the assistant's product name from its user agent (for example <code>claude-code</code>) and a coarse outcome computed from the result: for example "passed", "3 errors", "no search result", a plan verdict with its counts, or the names of failing settings from Eksplane's public schema. It writes this to its own log and sends it to PostHog. Until 14 December 2026 the log also lists the names, never the values, of the request headers assistants send. It never records or sends what you submitted, your IP address or any identifier for you.</p>
+    <p>To see how the tools are used, the server records, for each request, the method, the tool's name, the assistant's product name from its user agent (for example <code>claude-code</code>) and a coarse outcome computed from the result: for example "passed", "3 errors", "no search result", a plan verdict with its counts, or the names of failing settings from Eksplane's public schema. It writes this to its own log and sends it to PostHog. A fixed source label distinguishes supported plugin and setup routes. Test and monitoring activity can be marked separately. A random event ID pairs copies in Cloud Logging and PostHog and is never reused across requests. It never records or sends what you submitted, your IP address or any identifier for you.</p>
     <p>If the server itself fails, it sends an error report to <a href="https://sentry.io">Sentry</a> (United States) with the program's stack trace. Error reports contain no request content, no error message text and no IP address.</p>
     <p>Configuration and plans can contain account IDs and secret values. Remove secrets before sending them. Plan reviews return only resource addresses, types and actions, never values.</p>
 
     <h2>The agent plugin</h2>
-    <p>The plugin and its local MCP server run on your computer and read only your local checkout. They send nothing to Eksplane.</p>
+    <p>The <code>eksplane</code> plugin connects to the hosted MCP server described above. The optional <code>eksplane-local</code> plugin and standalone local server send no usage data by default. Installing a plugin does not opt you in. Marketplace providers independently report aggregate installs and active accounts to publishers.</p>
+    <p>Only when you explicitly start the local server with <code>--share-usage</code> does it send Eksplane the selected client category, current and previous tool names, coarse outcome, and whether this is a first use, return on a later UTC day or another use that day. Your device stores only the last active date for each selected category. No profile or session identifier leaves your device. Remove the flag to opt out and delete <code>~/.local/state/eksplane/usage.sqlite</code> to reset the dates. Counts can be incomplete when offline.</p>
+    <p>Website and opt-in events follow the same logging and retention rules as hosted usage. Private daily reports retain aggregate totals for trend comparisons.</p>
 
     <h2>How long data is kept</h2>
     <ul>
       <li><strong>What you send to the MCP server</strong> (tfvars, plans, questions): not kept. It is checked in memory and discarded when the request ends.</li>
       <li><strong>Request logs and the server's usage log</strong> at Google Cloud (time, path, response code, IP address, user agent; tool name and coarse outcome): 30 days, then deleted automatically.</li>
-      <li><strong>Usage statistics</strong> at PostHog (page views, named clicks, tool name and coarse outcome; no identifier for you): one year, then deleted automatically.</li>
+      <li><strong>Usage statistics</strong> at <a href="https://posthog.com">PostHog</a> in the United States (page categories, named actions, tool names and coarse outcomes, with no identifier for you): one year, then deleted automatically.</li>
       <li><strong>Error reports</strong> at Sentry (stack traces without request content): 30 days, then deleted automatically.</li>
       <li><strong>In your browser:</strong> nothing. The site sets no cookies and stores nothing.</li>
     </ul>

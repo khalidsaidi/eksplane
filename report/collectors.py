@@ -8,7 +8,7 @@ import socket
 import ssl
 import time
 
-from . import config
+from . import adoption, config
 
 UTC = dt.timezone.utc
 
@@ -73,51 +73,39 @@ def posthog(http, day):
     end = day.isoformat()
     d = f"toDate(toTimeZone(timestamp, '{tz}'))"
     window = f"{d} >= toDate('{start}') AND {d} <= toDate('{end}')"
-    yday = f"{d} = toDate('{end}')"
-    q = {
-        "calls": f"""SELECT toString({d}) AS day, properties.class AS class, properties.client AS client,
-                    count() AS calls, countIf(toString(properties.ok) = 'true') AS ok
-                    FROM events WHERE event = 'mcp_tool_call' AND {window} GROUP BY day, class, client""",
-        "connects": f"""SELECT toString({d}) AS day, properties.class AS class, count() AS n FROM events
-                    WHERE event = 'mcp_request' AND properties.method = 'initialize' AND {window}
-                    GROUP BY day, class""",
-        "tools": f"""SELECT properties.tool AS tool, count() AS calls, countIf(toString(properties.ok) = 'true') AS ok,
-                    countIf(properties.hit = 'none') AS no_hit,
-                    countIf(isNotNull(properties.error_class) AND toString(properties.error_class) != '') AS errors
-                    FROM events WHERE event = 'mcp_tool_call' AND properties.class = 'assistant' AND {yday}
-                    GROUP BY tool ORDER BY calls DESC""",
-        "failing": f"""SELECT arrayJoin(JSONExtractArrayRaw(toString(properties.failing_inputs))) AS input,
-                    count() AS n FROM events WHERE event = 'mcp_tool_call' AND properties.class = 'assistant'
-                    AND {window} GROUP BY input ORDER BY n DESC LIMIT 5""",
-        "verdicts": f"""SELECT properties.verdict AS verdict, count() AS n FROM events WHERE event = 'mcp_tool_call'
-                    AND properties.tool = 'review_plan' AND properties.class = 'assistant' AND {window}
-                    GROUP BY verdict""",
-        "active_days": f"""SELECT properties.client AS client, count(DISTINCT {d}) AS days FROM events
-                    WHERE event = 'mcp_tool_call' AND properties.class = 'assistant'
-                    AND {d} > toDate('{(day - dt.timedelta(days=7)).isoformat()}') AND {d} <= toDate('{end}')
-                    GROUP BY client""",
-        "site": f"""SELECT toString({d}) AS day, countIf(event = '$pageview') AS views,
-                    count(DISTINCT if(event = '$pageview', distinct_id, NULL)) AS visitors,
-                    countIf(event LIKE 'copy_config%') AS copies, countIf(event LIKE 'open_%') AS opens
-                    FROM events WHERE {window} AND properties.$lib = 'web' GROUP BY day""",
-        "referrers": f"""SELECT properties.$referring_domain AS domain, count() AS n FROM events
-                    WHERE event = '$pageview' AND {window} AND properties.$referring_domain NOT IN ('$direct', '{config.DOMAIN}')
-                    GROUP BY domain ORDER BY n DESC LIMIT 5""",
-        "first_seen": f"""SELECT properties.client AS client, toString(min({d})) AS first FROM events
-                    WHERE event = 'mcp_tool_call' AND properties.class = 'assistant' GROUP BY client""",
-    }
-    out, errors = {}, {}
-    for name, sql in q.items():
-        try:
-            out[name] = _hogql(http, sql)
-        except Exception as exc:
-            out[name], errors[name] = [], str(exc)[:300]
-    if len(errors) == len(q):
-        raise RuntimeError("; ".join(f"{k}: {v}" for k, v in list(errors.items())[:2]))
-    for r in out.get("failing", []):
-        r["input"] = str(r.get("input", "")).strip('"')
-    out["query_errors"] = errors
-    return out
+    # Match the same per-event keys across systems. Never group users by the shared PostHog anonymous ID.
+    sql = f"""SELECT toString({d}) AS day, event, properties.method AS method,
+           properties.class AS kind, properties.client AS client, properties.channel AS channel,
+           properties.tool AS tool, properties.outcome AS outcome, properties.event_id AS event_id, properties.purpose AS purpose,
+           properties.page AS page, properties.action AS action, properties.referrer AS referrer,
+           properties.previous AS previous, properties.source AS source, properties.activity AS activity, properties.hit AS hit, toString(properties.ok) AS ok,
+           properties.error_class AS error_class
+           FROM events WHERE {window} AND (event IN ('mcp_tool_call','site_usage','local_usage')
+           OR (event='mcp_request' AND properties.method IN ('initialize','tools/list','prompts/get')))
+           AND coalesce(properties.class,'') != 'monitor'
+           AND coalesce(properties.client,'') != 'GoogleStackdriverMonitoring-UptimeChecks'
+           ORDER BY timestamp, uuid LIMIT 5000"""
+    records = []
+    while True:
+        page = _hogql(http, sql + f" OFFSET {len(records)}")
+        for r in page:
+            r["class"] = r["kind"]
+            if r["event"] == "local_usage":
+                r["method"] = "local"
+            if r["event"] == "site_usage":
+                r["method"] = "site"
+            if not r["outcome"]:
+                r["outcome"] = ("error" if r["error_class"] else "no_result" if r["hit"] == "none"
+                                else "success" if r["ok"] == "true" else "findings" if r["ok"] == "false" else "unknown")
+            records.append(r)
+        if len(page) < 5000:
+            break
+    data = adoption.summarize(records)
+    # The pre-upgrade website used a browser SDK. Keep its counts separate from new first-party measurements.
+    data["site"] = _hogql(http, f"""SELECT toString({d}) AS day, countIf(event = '$pageview') AS views,
+           countIf(event LIKE 'copy_config%') AS copies, countIf(event LIKE 'open_%') AS opens
+           FROM events WHERE {window} AND properties.$lib = 'web' GROUP BY day""")
+    return data
 
 
 # --- Sentry --------------------------------------------------------------------------------------------------------
@@ -233,51 +221,56 @@ def logs(http, day):
     start = dt.datetime.combine(day - dt.timedelta(days=7), dt.time(), tz).astimezone(UTC)
     end = dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), tz).astimezone(UTC)
     body = {"resourceNames": [f"projects/{config.GCP_PROJECT}"], "pageSize": 1000, "orderBy": "timestamp asc",
-            "filter": f'jsonPayload.message=("mcp_usage" OR "mcp_outcome") AND NOT jsonPayload.client:"Stackdriver" '
-                      f'AND timestamp>="{start.isoformat().replace("+00:00", "Z")}" '
-                      f'AND timestamp<"{end.isoformat().replace("+00:00", "Z")}"'}
-    calls, connects, first, oks = {}, {}, {}, {}
-    tools, failing, verdicts = {}, {}, {}
+            "filter": 'resource.type="cloud_run_revision" AND resource.labels.service_name="eksplane-mcp" '
+                      'AND jsonPayload.message=("mcp_usage" OR "mcp_outcome" OR "site_usage" OR "local_usage") '
+                      'AND NOT jsonPayload.client:"Stackdriver" AND NOT jsonPayload.class="monitor" '
+                      f'AND timestamp>="{start.isoformat()}" AND timestamp<"{end.isoformat()}"'}
+    from collections import Counter
+    records, outcomes, seen = [], {}, set()
+    failing, verdicts = Counter(), Counter()
+    legacy = {}
     while True:
         page = http.post("https://logging.googleapis.com/v2/entries:list", json=body, headers=_auth(token)).json()
         for e in page.get("entries", []):
+            identity = (e.get("logName"), e["timestamp"], e.get("insertId"))
+            if e.get("insertId") and identity in seen:
+                continue
+            seen.add(identity)
             p = e.get("jsonPayload") or {}
             when = dt.datetime.fromisoformat(e["timestamp"].replace("Z", "+00:00")).astimezone(tz).date().isoformat()
             client = str(p.get("client") or "unknown")[:40]
-            kind = traffic_class(client)
+            p.update(day=when)
+            p["class"] = p.get("class") or traffic_class(client)
+            if client.startswith("eksplane-"):
+                p["class"] = "internal"
+            if p.get("message") == "local_usage":
+                p["method"] = "local"
+            if p.get("message") == "site_usage":
+                p["method"] = "site"
             if p.get("message") == "mcp_outcome":
-                if p.get("ok"):
-                    oks[(when, kind, client)] = oks.get((when, kind, client), 0) + 1
-                if kind == "assistant":
-                    if when == day.isoformat():
-                        t = tools.setdefault(str(p.get("tool")), {"tool": str(p.get("tool")), "calls": 0, "ok": 0,
-                                                                   "no_hit": 0, "errors": 0})
-                        t["calls"] += 1
-                        t["ok"] += 1 if p.get("ok") else 0
-                        t["no_hit"] += 1 if p.get("hit") == "none" else 0
-                        t["errors"] += 1 if p.get("error_class") else 0
-                    for name in p.get("failing_inputs") or []:
-                        failing[name] = failing.get(name, 0) + 1
+                if p["class"] == "assistant" and when > (day - dt.timedelta(days=7)).isoformat():
+                    failing.update(p.get("failing_inputs") or [])
                     if p.get("verdict"):
-                        verdicts[p["verdict"]] = verdicts.get(p["verdict"], 0) + 1
+                        verdicts[p["verdict"]] += 1
+                if p.get("event_id"):
+                    outcomes[p["event_id"]] = p.get("outcome")
+                else:
+                    # Old requests have no join key. Reconcile aggregates only, never invent sessions.
+                    kind = ("error" if p.get("error_class") else "no_result" if p.get("hit") == "none"
+                            else "success" if p.get("ok") else "findings")
+                    legacy.setdefault((when, client, p.get("tool")), []).append(kind)
                 continue
-            if p.get("method") == "tools/call":
-                key = (when, kind, client)
-                calls[key] = calls.get(key, 0) + 1
-                if kind == "assistant":
-                    first[client] = min(first.get(client, when), when)
-            elif p.get("method") == "initialize":
-                connects[(when, kind)] = connects.get((when, kind), 0) + 1
+            records.append(p)
         if not page.get("nextPageToken"):
             break
         body["pageToken"] = page["nextPageToken"]
-    return {"calls": [{"day": d, "class": k, "client": c, "calls": n, "ok": oks.get((d, k, c), 0)}
-                      for (d, k, c), n in sorted(calls.items())],
-            "tools": sorted(tools.values(), key=lambda t: -t["calls"]),
-            "failing": [{"input": k, "n": v} for k, v in sorted(failing.items(), key=lambda kv: -kv[1])[:5]],
-            "verdicts": [{"verdict": k, "n": v} for k, v in verdicts.items()],
-            "connects": [{"day": d, "class": k, "n": n} for (d, k), n in sorted(connects.items())],
-            "first_seen_in_window": first}
+    for r in records:
+        if r.get("event_id"):
+            r["outcome"] = outcomes.get(r["event_id"])
+        elif r.get("method") == "tools/call":
+            bucket = legacy.get((r["day"], r.get("client"), r.get("tool")))
+            r["outcome"] = bucket.pop() if bucket else "unknown"
+    return dict(adoption.summarize(records), failing=dict(failing.most_common(5)), verdicts=dict(verdicts))
 
 
 def search(http, day):
@@ -431,7 +424,9 @@ COLLECTORS = {"logs": logs, "posthog": posthog, "sentry": sentry, "gcp": gcp, "s
 
 def collect(day, http=None, only=None):
     http = http or Http()
-    return {name: _result(fn, http, day) for name, fn in COLLECTORS.items() if not only or name in only}
+    sources = {name: _result(fn, http, day) for name, fn in COLLECTORS.items() if not only or name in only}
+    adoption.reconcile(sources)
+    return sources
 
 
 def load_fixture(path):

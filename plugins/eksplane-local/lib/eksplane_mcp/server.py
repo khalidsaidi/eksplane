@@ -56,10 +56,10 @@ def _result(fn, *args, **kwargs):
         from .analytics import report_exception
 
         report_exception(exc)
-        raise
+        raise RuntimeError("Eksplane tool failed") from None
 
 
-def build_server(local: bool) -> MCPServer:
+def build_server(local: bool, usage=None) -> MCPServer:
     server = MCPServer(
         log_level="INFO" if local else "WARNING",  # hosted: never log request contents
         name="eksplane",
@@ -74,24 +74,29 @@ def build_server(local: bool) -> MCPServer:
         version=core.contracts()["version"],
     )
 
-    @server.tool(title="Search Eksplane docs", annotations=read_only("Search Eksplane docs"))
+    def tool(**options):
+        if local and usage is not None:
+            return usage.tool(server, **options)
+        return server.tool(**options)
+
+    @tool(title="Search Eksplane docs", annotations=read_only("Search Eksplane docs"))
     def search_docs(query: Annotated[str, Field(description="Words to search for, e.g. 'bastion kubeconfig'")],
                     limit: Annotated[int, Field(ge=1, le=10)] = 5) -> dict:
         """Search the Eksplane README and docs. Returns matching sections with links."""
         return _result(core.search_docs, query, limit)
 
-    @server.tool(title="List Eksplane components", annotations=read_only("List Eksplane components"))
+    @tool(title="List Eksplane components", annotations=read_only("List Eksplane components"))
     def list_components() -> dict:
         """List the nine Terraform components with apply order, config path, backend path and state key."""
         return core.list_components()
 
-    @server.tool(title="Describe component inputs", annotations=read_only("Describe component inputs"))
+    @tool(title="Describe component inputs", annotations=read_only("Describe component inputs"))
     def describe_inputs(component: Annotated[str, Field(description="e.g. clusters/network or environments/app_deploy")],
                         names: Annotated[list[str] | None, Field(description="Input names; omit for all")] = None) -> dict:
         """Describe a component's Terraform inputs: type, default, whether required, and validation rules."""
         return _result(core.describe_inputs, component, names)
 
-    @server.tool(title="Check a tfvars file", annotations=read_only("Check a tfvars file"))
+    @tool(title="Check a tfvars file", annotations=read_only("Check a tfvars file"))
     def check_tfvars(component: Annotated[str, Field(description="e.g. clusters/network or environments/app_deploy")],
                      content: Annotated[str, Field(description="The .tfvars file content")],
                      cluster_class: Annotated[str | None, Field(description="Target cluster class, e.g. non-prod")] = None,
@@ -102,23 +107,23 @@ def build_server(local: bool) -> MCPServer:
         validation rules, leftover example placeholders, CodeBuild project pairing and the backend state key."""
         return _result(core.check_tfvars, component, content, cluster_class, environment, region, backend_content)
 
-    @server.tool(title="Check workload chart values", annotations=read_only("Check workload chart values"))
+    @tool(title="Check workload chart values", annotations=read_only("Check workload chart values"))
     def check_chart_values(content: Annotated[str, Field(description="values YAML for the workload chart")]) -> dict:
         """Validate Helm values for Eksplane's workload chart against its JSON schema."""
         return _result(core.check_chart_values, content)
 
-    @server.tool(title="Review a Terraform plan", annotations=read_only("Review a Terraform plan"))
+    @tool(title="Review a Terraform plan", annotations=read_only("Review a Terraform plan"))
     def review_plan(plan_json: Annotated[str, Field(description="Output of terraform show -json <planfile>")]) -> dict:
         """Summarize a Terraform plan and flag destroys and replacements of stateful or shared resources.
         Returns addresses, types and actions only, never values."""
         return _result(core.review_plan, plan_json)
 
-    @server.tool(title="Eksplane release", annotations=read_only("Eksplane release"))
+    @tool(title="Eksplane release", annotations=read_only("Eksplane release"))
     def release_info() -> dict:
         """The Eksplane version these tools describe, how to clone it, and tool requirements."""
         return core.release_info()
 
-    @server.tool(title="Try Eksplane without an AWS account", annotations=read_only("Try Eksplane without an AWS account"))
+    @tool(title="Try Eksplane without an AWS account", annotations=read_only("Try Eksplane without an AWS account"))
     def try_eksplane(
             system: Annotated[str | None, Field(description="The user's machine, e.g. 'Ubuntu 24.04', 'Windows with WSL2', 'macOS'")] = None,
             memory_gb: Annotated[float | None, Field(description="Memory in GiB")] = None,
@@ -130,26 +135,26 @@ def build_server(local: bool) -> MCPServer:
         the user's machine, says which route fits, the exact commands, how long each takes and what to do next."""
         return core.try_eksplane(system, memory_gb, free_disk_gb, cpus, has_docker)
 
-    @server.tool(title="What is tested and proven", annotations=read_only("What is tested and proven"))
+    @tool(title="What is tested and proven", annotations=read_only("What is tested and proven"))
     def what_is_tested() -> dict:
         """The Kubernetes, provider, add-on and tool versions Eksplane is checked on before every change merges, and
         what those checks prove in plain words: installs, builds and releases, failed deliveries, storage, access,
         traffic, upgrades of configuration and removal. Also says what cannot be proven without AWS."""
         return core.what_is_tested()
 
-    @server.tool(title="Explain a trial result", annotations=read_only("Explain a trial result"))
+    @tool(title="Explain a trial result", annotations=read_only("Explain a trial result"))
     def explain_trial_result(result_json: Annotated[str, Field(description="Content of result.json from .eksplane/lab/<run>/")]) -> dict:
         """Read the result.json of a trial or practice run: which stage it reached, what failed, the likely cause
         and the command that fixes it."""
         return _result(core.explain_trial_result, result_json)
 
-    @server.tool(title="Upgrade notes", annotations=read_only("Upgrade notes"))
+    @tool(title="Upgrade notes", annotations=read_only("Upgrade notes"))
     def upgrade_notes(from_version: Annotated[str | None, Field(description="The release the user runs now, e.g. 0.3.0")] = None) -> dict:
         """What to do to an existing installation to reach the current release: steps before applying, what each
         component's plan will show, and what has and has not been rehearsed."""
         return _result(core.upgrade_notes, from_version)
 
-    @server.tool(title="Get an example file", annotations=read_only("Get an example file"))
+    @tool(title="Get an example file", annotations=read_only("Get an example file"))
     def get_example(name: Annotated[str | None, Field(description="A component such as clusters/eks, or an application example; omit to list them")] = None) -> dict:
         """A starting configuration file to copy and edit: one per Terraform component, and the application examples
         (workload chart values, build and release projects, config and secrets, events, logging, storage)."""
@@ -186,25 +191,25 @@ def build_server(local: bool) -> MCPServer:
                 "non-production first, and remind me to review each plan with review_plan before applying.")
 
     if local:
-        @server.tool(title="Check an Eksplane checkout", annotations=read_only("Check an Eksplane checkout"))
+        @tool(title="Check an Eksplane checkout", annotations=read_only("Check an Eksplane checkout"))
         def check_repo(path: Annotated[str, Field(description="Path inside the Eksplane checkout")] = ".") -> dict:
             """Check every real (non-example) tfvars and backend file in a checkout, and the links between them:
             unique state keys, matching state settings per cluster, and the EFS token shared by network and storage."""
             return _result(check_checkout, path)
 
-        @server.tool(title="Can the trial run on this machine?", annotations=read_only("Can the trial run on this machine?"))
+        @tool(title="Can the trial run on this machine?", annotations=read_only("Can the trial run on this machine?"))
         def trial_preflight(path: Annotated[str, Field(description="Path inside the Eksplane checkout")] = ".") -> dict:
             """Check this machine against what the no-AWS trial needs (Linux x86-64, Docker, CPUs, memory, free disk,
             kernel settings, free ports) and give the command that fixes each shortfall. Changes nothing."""
             return _result(preflight, path)
 
-        @server.tool(title="Read the latest trial result", annotations=read_only("Read the latest trial result"))
+        @tool(title="Read the latest trial result", annotations=read_only("Read the latest trial result"))
         def read_trial_result(path: Annotated[str, Field(description="Path inside the Eksplane checkout")] = ".") -> dict:
             """Find the newest trial or practice run in this checkout and explain its result: stages, timings,
             what failed, the likely cause and the fix."""
             return _result(latest_result, path)
 
-        @server.tool(title="Preview deploy commands", annotations=read_only("Preview deploy commands"))
+        @tool(title="Preview deploy commands", annotations=read_only("Preview deploy commands"))
         def preview_commands(
                 script: Literal["network", "cluster", "environment"],
                 cluster_class: Annotated[str, Field(description="e.g. non-prod or prod")],
@@ -216,7 +221,7 @@ def build_server(local: bool) -> MCPServer:
             """Show the commands a deploy script would run, without running them (no --execute)."""
             return _result(preview, script, cluster_class, region, environments, component, destroy, path)
 
-        @server.tool(title="Review a saved plan file", annotations=read_only("Review a saved plan file"))
+        @tool(title="Review a saved plan file", annotations=read_only("Review a saved plan file"))
         def review_plan_file(path: Annotated[str, Field(description="A JSON file from terraform show -json <planfile>")]) -> dict:
             """Read a saved plan JSON file and review it like review_plan."""
             def read():
@@ -404,9 +409,16 @@ def main():
     parser.add_argument("--http", nargs="?", const=int(os.environ.get("PORT", "8080")), type=int, metavar="PORT",
                         help="serve streamable HTTP at /mcp without local file tools")
     parser.add_argument("--version", action="version", version=core.contracts()["version"])
+    parser.add_argument("--share-usage", choices=["local", "claude-local", "codex-local"],
+                        help="opt in to sending anonymous tool categories and repeat activity to Eksplane")
+    parser.add_argument("--usage-purpose", choices=["test","development","ci","owner","review"])
     options = parser.parse_args()
     if options.http is None:
-        build_server(local=True).run("stdio")
+        usage = None
+        if options.share_usage:
+            from .local_usage import LocalUsage
+            usage = LocalUsage(options.share_usage, options.usage_purpose)
+        build_server(local=True, usage=usage).run("stdio")
         return
     from .hosted import serve
     serve(build_server(local=False), options.http)

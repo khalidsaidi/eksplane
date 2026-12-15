@@ -1,4 +1,7 @@
-# Eksplane daily report: architecture
+# Eksplane daily report design notes
+
+For the deployed measurements and operating procedure, see [Adoption measurements](measurement.md).
+The original design below predates the publisher feed and changes to event collection.
 
 Status: proposal, revised 2026-12-06. Built from [audit.md](audit.md). Nothing here is deployed.
 

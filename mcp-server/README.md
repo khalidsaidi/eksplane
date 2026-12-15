@@ -14,7 +14,7 @@ claude mcp add eksplane -- uvx eksplane-mcp
 Hosted (no local file access):
 
 ```bash
-claude mcp add --transport http eksplane https://eksplane.xyz/mcp
+claude mcp add --transport http eksplane https://eksplane.xyz/mcp?via=guide
 ```
 
 ## Tools
@@ -42,6 +42,16 @@ claude mcp add --transport http eksplane https://eksplane.xyz/mcp
 Prompts: `try_it`, `is_it_for_me`, `write_config`, `upgrade`. The hosted server also answers `GET /status` with the release, the versions under test and the latest passing run, for the site's proof page.
 
 Changes are made by the operator with the repository's deploy scripts. Production `--execute` runs require a terminal.
+
+## Optional local usage reporting
+
+Local tools work offline and send no usage events by default. To opt in, add
+<code>--share-usage local</code> to the local server arguments. For a manually
+configured Claude or Codex local server use <code>claude-local</code> or
+<code>codex-local</code> in place of <code>local</code>. Remove the option to stop.
+Only tool names, the previous tool in this process, result category, selected
+client category and first/return activity are sent. See [privacy](https://eksplane.xyz/privacy/).
+The hosted server records tool categories and connection sources without linking people.
 
 ## Develop
 

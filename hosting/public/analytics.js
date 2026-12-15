@@ -1,39 +1,64 @@
-// eksplane.xyz analytics: PostHog in cookieless mode. Page views plus a few named clicks; no cookies, no storage,
-// no autocapture, no session recording. See /privacy/.
+// Only fixed categories leave the page. No browser identifier, cookies or storage.
 (function () {
-  var TOKEN = "phc_vKKjLJBzuUNZrPVFMBDQQrJpzar9qcZPExy9DCNY6Gk3";
-  if (TOKEN.indexOf("phc_") !== 0) return;
-  !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="init capture register register_once unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
-  posthog.init(TOKEN, {
-    api_host: "https://us.i.posthog.com",
-    cookieless_mode: "always",
-    persistence: "memory",
-    autocapture: false,
-    capture_pageview: true,
-    capture_pageleave: false,
-    disable_session_recording: true,
-    disable_surveys: true,
-    advanced_disable_feature_flags: true
-  });
-  function name(text) {
-    if (/\/plugin install/.test(text)) return "copy_config_claude_plugin";
-    if (/claude mcp add/.test(text)) return "copy_config_claude";
-    if (/codex/i.test(text)) return "copy_config_codex";
-    if (/chatgpt/i.test(text)) return "copy_config_chatgpt";
-    return "copy_snippet";
+  if (navigator.globalPrivacyControl || navigator.doNotTrack === "1") return;
+  const pages = {"/": "home", "/try/": "try", "/proof/": "proof", "/support/": "support",
+    "/privacy/": "privacy", "/terms/": "terms"};
+  const page = pages[location.pathname] || "other";
+  const purpose = new URLSearchParams(location.search).get("purpose");
+  const marked = ["test", "owner", "review", "development", "ci"].includes(purpose);
+  let referrer = "unknown", previous = "other";
+  if (document.referrer) {
+    const from = new URL(document.referrer);
+    if (from.origin === location.origin) {
+      referrer = "site";
+      previous = pages[from.pathname] || "other";
+    } else if (from.hostname === "github.com") referrer = "github";
+    else if (["claude.ai", "claude.com"].includes(from.hostname)) referrer = "claude";
+    else if (["chatgpt.com", "openai.com", "developers.openai.com"].includes(from.hostname)) referrer = "openai";
+    else if (/^(www\.)?(google|bing|duckduckgo)\.com$/.test(from.hostname)) referrer = "search";
+    else referrer = "other";
   }
-  document.addEventListener("copy", function (e) {
-    var node = (window.getSelection() || {}).anchorNode || e.target;
-    var el = node && node.nodeType === 3 ? node.parentElement : node;
-    var pre = el && el.closest ? el.closest("pre") : null;
-    if (pre) posthog.capture(name(pre.textContent || ""));
+  if (marked) {
+    for (const link of document.links) {
+      const url = new URL(link.href);
+      if (url.origin === location.origin && pages[url.pathname]) {
+        url.searchParams.set("purpose", purpose);
+        link.href = url.href;
+      }
+    }
+  }
+  function emit(action) {
+    fetch("/metrics", {method: "POST", credentials: "omit", referrerPolicy: "origin", keepalive: true,
+      headers: {"Content-Type": "application/json", ...(marked ? {"X-Eksplane-Purpose": purpose} : {})},
+      body: JSON.stringify({page, referrer, previous, action})}).catch(() => {});
+  }
+  emit("view");
+  document.addEventListener("copy", () => {
+    const selection = window.getSelection();
+    const node = selection && selection.anchorNode;
+    const el = node && node.nodeType === 3 ? node.parentElement : node;
+    if (!el || !el.closest || !el.closest("pre")) return;
+    const text = selection.toString();
+    if (/plugin install eksplane-local|plugin add eksplane-local/.test(text)) emit("copy_local_plugin");
+    else if (/plugin install eksplane/.test(text)) emit("copy_claude_plugin");
+    else if (/codex plugin/.test(text)) emit("copy_codex_plugin");
+    else if (/mcp add|eksplane\.xyz\/mcp/.test(text)) emit("copy_direct");
+    else if (/eksplane-lab onboard/.test(text)) emit("copy_onboarding");
+    else if (/run\.sh practice/.test(text)) emit("copy_practice");
+    else emit("copy_example");
   });
-  document.addEventListener("click", function (e) {
-    var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+  document.addEventListener("click", e => {
+    const a = e.target.closest && e.target.closest("a[href]");
     if (!a) return;
-    var h = a.getAttribute("href");
-    if (/^https:\/\/github\.com\/khalidsaidi\/eksplane\/?$/.test(h)) posthog.capture("open_repo");
-    else if (/github\.com\/khalidsaidi\/eksplane\/(blob|tree)\/[^/]+\/docs/.test(h)) posthog.capture("open_docs");
-    else if (/github\.com\/khalidsaidi\/eksplane\/releases/.test(h)) posthog.capture("open_releases");
+    const url = new URL(a.href);
+    if (url.origin === location.origin) {
+      const action = {"/try/":"open_trial", "/proof/":"open_proof", "/support/":"open_support"}[url.pathname];
+      if (action) emit(action);
+    } else if (url.hostname === "github.com" && url.pathname.startsWith("/khalidsaidi/eksplane")) {
+      if (url.pathname.endsWith("/getting-started.md")) emit("open_setup");
+      else if (url.pathname.includes("/docs/")) emit("open_docs");
+      else if (url.pathname.includes("/releases")) emit("open_releases");
+      else if (/^\/khalidsaidi\/eksplane\/?$/.test(url.pathname)) emit("open_repo");
+    }
   });
 })();

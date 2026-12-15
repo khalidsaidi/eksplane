@@ -1,10 +1,9 @@
 """Turn collected sources into the report model: headline, chips, ranked actions, funnel, stuck points, wins."""
 
 import datetime as dt
-from collections import defaultdict
 from urllib.parse import quote
 
-from . import config
+from . import adoption, config
 
 IMPACT = {"blocks": 3, "costs": 2, "hygiene": 1}
 URGENCY = {"today": 3, "week": 2, "later": 1}
@@ -39,7 +38,9 @@ def spark(values):
 
 
 class Builder:
-    def __init__(self, day, sources, previous=None):
+    def __init__(self, day, sources, previous=None, history=None):
+        self.history = history or {}
+        self.insights, self.publisher_summary = [], ""
         self.day, self.sources, self.previous = day, sources, previous or {}
         self.actions, self.chips, self.wins, self.clear, self.funnel, self.stuck = [], [], [], [], [], []
         self.days = [(day - dt.timedelta(days=i)).isoformat() for i in range(7, -1, -1)]  # 8 days, oldest first
@@ -69,99 +70,7 @@ class Builder:
                          "hygiene", "today", f"source-{name}")
 
     def usage(self):
-        ph, lg = self.data("posthog"), self.data("logs")
-        if ph is None and lg is None:
-            self.funnel.append(("Activated", "not readable today", "", "", "PostHog and server logs"))
-            return
-        if ph is None:  # PostHog not configured or failing: counts from the server's own log lines, no outcomes
-            ph = {"calls": lg["calls"], "connects": lg["connects"], "tools": lg.get("tools", []),
-                  "failing": lg.get("failing", []), "verdicts": lg.get("verdicts", []), "active_days": [],
-                  "site": None, "referrers": [],
-                  "first_seen": [{"client": c, "first": f} for c, f in lg.get("first_seen_in_window", {}).items()]}
-            per_client = {}
-            for r in ph["calls"]:
-                if r["class"] == "assistant" and r["day"] in self.days[1:]:
-                    per_client.setdefault(r["client"], set()).add(r["day"])
-            ph["active_days"] = [{"client": c, "days": len(d)} for c, d in per_client.items()]
-            self.usage_source = "server logs"
-        else:
-            self.usage_source = "PostHog"
-        by_day, ok_by_day, clients_y = defaultdict(int), defaultdict(int), defaultdict(int)
-        scripts_y = crawlers_y = 0
-        for r in ph["calls"]:
-            if r["class"] == "assistant":
-                by_day[r["day"]] += r["calls"]
-                ok_by_day[r["day"]] += r.get("ok") or 0
-                if r["day"] == self.days[-1]:
-                    clients_y[r["client"]] += r["calls"]
-            elif r["day"] == self.days[-1]:
-                if r["class"] == "script":
-                    scripts_y += r["calls"]
-                else:
-                    crawlers_y += r["calls"]
-        connects = defaultdict(int)
-        for r in ph["connects"]:
-            if r["class"] == "assistant":
-                connects[r["day"]] += r["n"]
-        y, hist = by_day[self.days[-1]], [by_day[d] for d in self.days[:-1]]
-        oky, okh = ok_by_day[self.days[-1]], [ok_by_day[d] for d in self.days[:-1]]
-        self.headline_calls, self.headline_clients = y, dict(clients_y)
-        week = sum(by_day[d] for d in self.days[1:])
-        self.week_calls = week
-        clients = ", ".join(f"{c} {n}" for c, n in sorted(clients_y.items(), key=lambda kv: -kv[1])) or "none"
-        self.funnel += [
-            ("Installed · connections", _fmt(connects[self.days[-1]]), compare(connects[self.days[-1]], [connects[d] for d in self.days[:-1]]),
-             spark([connects[d] for d in self.days]), "MCP initialize from assistants"),
-            ("Activated · tool calls", f"{_fmt(y)} ({clients})", compare(y, hist), spark([by_day[d] for d in self.days]),
-             f"assistant tool calls ({self.usage_source})"),
-        ]
-        self.funnel.append(("Got value · passed", _fmt(oky), compare(oky, okh), spark([ok_by_day[d] for d in self.days]),
-                            f"calls whose result was usable ({self.usage_source})"))
-        active = {r["client"]: r["days"] for r in ph["active_days"]}
-        self.funnel.append(("Came back · active days", ", ".join(f"{c} {d}/7" for c, d in sorted(active.items())) or "0",
-                            "", "", "days in the last 7 with a real tool call, by assistant"))
-        if scripts_y or crawlers_y:
-            self.clear.append(f"unattributed: {scripts_y} script and {crawlers_y} crawler calls")
-        firsts = {r["client"]: r["first"] for r in ph["first_seen"]}
-        for client, first in firsts.items():
-            if first == self.days[-1]:
-                self.chips.append(f"First tool call from {client}")
-                self.wins.append(f"First real tool call from {client}.")
-        if week == 0:
-            self.act("Act", "No real tool calls in the last 7 days",
-                     f"0 assistant tool calls {self.days[1]}–{self.days[-1]}; {connects[self.days[-1]]} connections yesterday.",
-                     "Nothing else in this report matters until someone uses Eksplane.",
-                     "Get one person to try it today: post the 2-line install in one place where EKS users are, "
-                     "or ask one person you know who runs EKS.",
-                     config.SITE, "30 min", "You", "blocks", "today", "get-users")
-        # where people get stuck
-        for t in ph["tools"]:
-            if t["no_hit"]:
-                self.stuck.append(f"search_docs: {plural(t['no_hit'], 'search', 'searches')} found nothing")
-            if t["errors"]:
-                self.stuck.append(f"{t['tool']}: {plural(t['errors'], 'call')} failed")
-            if t["tool"] in ("check_tfvars", "check_chart_values") and t["calls"] - t["ok"]:
-                self.stuck.append(f"{t['tool']}: {t['calls'] - t['ok']} of {t['calls']} checks found problems")
-        if ph["failing"]:
-            self.stuck.append("Most failing inputs (7 d): " + ", ".join(f"{r['input']} {r['n']}" for r in ph["failing"]))
-        if ph["verdicts"]:
-            self.stuck.append("Plan verdicts (7 d): " + ", ".join(f"{r['verdict']} {r['n']}" for r in ph["verdicts"]))
-        if connects[self.days[-1]] and not y:
-            self.stuck.append(f"{connects[self.days[-1]]} assistant connections made no tool call")
-        # site
-        if ph["site"] is None:
-            self.funnel.insert(0, ("Evaluated · site visitors", "not measured yet", "", "", "needs the PostHog key"))
-            return
-        site = {r["day"]: r for r in ph["site"]}
-        views = [site.get(d, {}).get("visitors", 0) for d in self.days]
-        copies = [site.get(d, {}).get("copies", 0) for d in self.days]
-        self.funnel.insert(0, ("Evaluated · site visitors", _fmt(views[-1]), compare(views[-1], views[:-1]), spark(views),
-                               "PostHog, cookieless daily uniques"))
-        self.funnel.insert(1, ("Installed · copied install", _fmt(copies[-1]), compare(copies[-1], copies[:-1]), spark(copies),
-                               "copy events on eksplane.xyz"))
-        if ph["referrers"]:
-            self.funnel.insert(0, ("Seen · referrers (7 d)", ", ".join(f"{r['domain']} {r['n']}" for r in ph["referrers"]),
-                                   "", "", "site page views by referring domain"))
+        adoption.usage(self)
 
     def github(self):
         gh = self.data("github")
@@ -177,6 +86,9 @@ class Builder:
         else:
             self.funnel.append(("Evaluated · GitHub visitors", _fmt(y[1]), compare(y[1], hist),
                                 spark([views.get(d, [0, 0])[1] for d in self.days]), "GitHub traffic, ~1 day lag"))
+            clones = gh.get("clones") or {}
+            self.funnel.append(("GitHub clones", _fmt(clones.get(self.days[-1],[0])[0]), "", "",
+                                "UTC day, includes automation"))
         prev = (self.previous.get("github") or {}).get("data") or {}
         stars = gh["stars"]
         self.funnel.append(("Spread", f"{plural(stars, 'star')} · {plural(gh['forks'], 'fork')} · "
@@ -264,7 +176,7 @@ class Builder:
                 parts.append(f"{label} {pct:.1f}%")
                 if pct < 99:
                     self.act("Act", f"Uptime check '{label}' failed", f"{c['passed']} of {c['total']} checks passed "
-                             f"({pct:.1f}%).", "Assistants got errors instead of answers.",
+                             f"({pct:.1f}%).", "A synthetic check failed. User impact is unconfirmed.",
                              "Read the Cloud Run logs for the failures; roll back if a deploy caused them.",
                              config.LINKS["uptime"], "30 min", "Claude", "blocks", "today", f"uptime-{label}")
             if all(c["total"] and c["passed"] == c["total"] for c in g["checks"].values()):
@@ -286,7 +198,7 @@ class Builder:
             if s["new"]:
                 self.act("Act", f"{plural(len(s['new']), 'new server error')}",
                          "; ".join(f"{i['title']} ×{i['count']}" for i in s["new"][:3]),
-                         "Someone's tool call failed.", "Open the issue, fix and redeploy.",
+                         "The server recorded an exception. Check its source.", "Open the issue, fix and redeploy.",
                          s["new"][0]["link"] or config.LINKS["sentry"], "1 h", "Claude", "blocks", "today", "sentry")
             else:
                 self.clear.append(f"0 new errors ({s['unresolved']} unresolved)")
@@ -369,10 +281,7 @@ class Builder:
         issues = sum(1 for a in self.actions if a["kind"] == "Act")
         health = "down" if down else ("all healthy" if not any(a["key"] in ("sentry", "ci-main", "tls", "domain", "secret-alert")
                                                                    for a in self.actions) else "1 issue" if issues == 1 else f"{issues} issues")
-        first = next((c for c in self.chips if c.startswith("First")), None)
-        if first:
-            fact = first.lower()
-        elif self.week_calls is None:
+        if self.week_calls is None:
             fact = "usage not readable"
         else:
             fact = f"{self.headline_calls} tool call{'s' if self.headline_calls != 1 else ''} yesterday"
@@ -382,16 +291,16 @@ class Builder:
         if self.week_calls is None:
             use = "Usage couldn't be read yesterday."
         elif self.headline_calls:
-            use = f"Yesterday assistants made {self.headline_calls} real tool calls (" + ", ".join(
+            use = f"{self.headline_calls} assistant-labelled tool calls (" + ", ".join(
                 f"{c} {k}" for c, k in self.headline_clients.items()) + ")."
         else:
-            use = f"No real tool calls yesterday ({self.week_calls} in the 7 days before)."
-        headline = use + (f" Most important: {top['title'][0].lower() + top['title'][1:]}." if top else " Nothing needs you today.")
-        return {"date": self.day.isoformat(), "subject": subject, "headline": headline, "chips": self.chips[:4],
+            use = f"No assistant-labelled tool calls on the report day ({self.week_calls} over 7 days)."
+        headline = (self.publisher_summary + " " + use).strip() + (f" Most important: {top['title'][0].lower() + top['title'][1:]}." if top else " Nothing needs you today.")
+        return {"insights": self.insights, "date": self.day.isoformat(), "subject": subject, "headline": headline, "chips": self.chips[:4],
                 "actions": self.actions, "funnel": self.funnel, "stuck": self.stuck, "wins": self.wins[:3],
                 "clear": self.clear, "sources": {k: {"ok": v["ok"], "as_of": v["as_of"], "error": v.get("error"), "skipped": v.get("skipped")}
                                                  for k, v in self.sources.items()}}
 
 
-def build(day, sources, previous=None):
-    return Builder(day, sources, previous).build()
+def build(day, sources, previous=None, history=None):
+    return Builder(day, sources, previous, history).build()

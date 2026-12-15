@@ -43,7 +43,7 @@ def call(name, arguments):
                        "params": {"name": name, "arguments": arguments}}).encode()
     request = urllib.request.Request(SERVER, body, {"content-type": "application/json",
                                                     "accept": "application/json, text/event-stream",
-                                                    "user-agent": "eksplane-review-video"})
+                                                    "user-agent": "eksplane-review-video", "x-eksplane-purpose": "review"})
     result = json.load(urllib.request.urlopen(request, timeout=30))["result"]
     return json.loads(result["content"][0]["text"])
 

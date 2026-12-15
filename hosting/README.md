@@ -1,6 +1,6 @@
 # eksplane.xyz hosting
 
-The site in `public/` is served by Firebase Hosting (project `eksplane-prod-fb7c7f`). `/mcp` and `/health` are rewritten to the Cloud Run service `eksplane-mcp` in `us-central1`, built from `mcp-server/`.
+The site in `public/` is served by Firebase Hosting (project `eksplane-prod-fb7c7f`). `/mcp`, `/metrics`, `/metrics/local`, `/status` and `/health` are rewritten to the Cloud Run service `eksplane-mcp` in `us-central1`, built from `mcp-server/`.
 
 Deploy from the repository root:
 
@@ -17,11 +17,11 @@ Redeploy the server after each release so its bundled docs and contracts match t
 A release is one script, in two halves:
 
 ```bash
-hosting/release.sh prepare 0.5.0   # on a branch: sets every version pin, rebuilds bundled data, runs the checks
+hosting/release.sh prepare 0.5.1   # on a branch: sets every version pin, rebuilds bundled data, runs the checks
 hosting/release.sh publish         # on main after that branch merged: tag, GitHub release, server, site, registry, live checks
 ```
 
-Write the `## v0.5.0` section of `CHANGELOG.md` first; it becomes the release notes. `hosting/set_version.py --check` lists every place a version is pinned and fails when they disagree; the test suite runs it, so a stale pin cannot merge.
+Write the `## v0.5.1` section of `CHANGELOG.md` first; it becomes the release notes. `hosting/set_version.py --check` lists every place a version is pinned and fails when they disagree; the test suite runs it, so a stale pin cannot merge.
 
 DNS (registrar: GoDaddy): `eksplane.xyz` A `199.36.158.100` and TXT `hosting-site=eksplane-prod-fb7c7f`; `www` CNAME `eksplane-prod-fb7c7f.web.app` (redirects to the apex).
 
@@ -35,3 +35,12 @@ Tool use: `hosting/usage.sh [days]` counts connections and tool calls by day, to
 - **Uptime:** Cloud Monitoring checks "eksplane mcp tool call" and "eksplane health"; alert policy "eksplane.xyz down" emails the owner.
 - **Budget:** 14 CAD/month on the billing account, scoped to this project.
 - **Daily report:** code in `report/`; it runs from the private repo `khalidsaidi/eksplane-reports` (workflow `daily-report`, 13:30 UTC), which opens a daily issue that GitHub emails to the owner. Dry run locally: `python -m report --dry-run --data /tmp/rd` (with `REPORT_QUOTA_PROJECT=eksplane-prod-fb7c7f` when using your own gcloud credentials).
+
+## Measuring adoption
+
+See [the reporting guide](../docs/daily-report/measurement.md) for the
+publisher refresh, source labels, exclusions, interpretation and verification.
+Mark every test against production with the header `X-Eksplane-Purpose: test`.
+For manual owner sessions, use `https://eksplane.xyz/mcp?purpose=owner` and
+`https://eksplane.xyz/?purpose=owner`. Unmarked traffic cannot establish who
+made a call. Do not use the public endpoint for automated tests without a tag.

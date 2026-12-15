@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "eksplane": {
+      "type": "http",
+      "url": "https://eksplane.xyz/mcp?via=codex-plugin"
+    }
+  }
+}

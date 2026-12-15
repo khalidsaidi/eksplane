@@ -35,7 +35,7 @@ publish)
   (cd hosting && firebase deploy --only hosting --project "$project")
   bash hosting/publish_registry.sh
   echo "--- live checks"
-  live=$(curl -sf https://eksplane.xyz/mcp -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
+  live=$(curl -sf https://eksplane.xyz/mcp -H 'X-Eksplane-Purpose: deployment' -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
     -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"release-check","version":"1"}}}' |
     sed -n 's/^data: //p;/^{/p' | python3 -c 'import json,sys; print(json.loads(sys.stdin.read().strip().splitlines()[-1])["result"]["serverInfo"]["version"])')
   [ "$live" = "$version" ] || { echo "The hosted server reports $live, expected $version." >&2; exit 1; }

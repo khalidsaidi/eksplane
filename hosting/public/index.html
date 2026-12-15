@@ -44,7 +44,7 @@ bash tests/integration/run.sh practice</code></pre>
     <p>The Eksplane plugin teaches Claude Code and Codex to run the practice installation and work in it, set up the platform, add environments, onboard applications, deploy and review plans. On the practice installation an agent can run every step itself. On your AWS accounts, production changes stay with the operator at a terminal.</p>
     <pre><code>/plugin install eksplane --marketplace khalidsaidi/eksplane</code></pre>
     <p>Or connect any MCP client to the hosted, read-only server. Ask it how to try Eksplane on your machine or what is tested and proven; it also searches the docs, gives example configuration, checks configuration and chart values, and reviews Terraform plans. It has no access to your AWS accounts.</p>
-    <pre><code>claude mcp add --transport http eksplane https://eksplane.xyz/mcp</code></pre>
+    <pre><code>claude mcp add --transport http eksplane https://eksplane.xyz/mcp?via=site</code></pre>
     <p><a href="/support/">All clients and tools →</a></p>
   </div></main>
   <footer><div class="wrap">Eksplane is open source under the Apache 2.0 license. · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a> · <a href="/support/">Support</a></div></footer>

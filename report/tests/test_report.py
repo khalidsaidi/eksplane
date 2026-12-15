@@ -65,7 +65,7 @@ class Report(unittest.TestCase):
         sources = fixture()
         sources["posthog"]["data"]["calls"] = []
         sources["posthog"]["data"]["first_seen"] = []
-        model = rules.build(DAY, sources)
+        model = rules.build(dt.date(2026, 12, 14), sources)
         self.assertEqual(model["actions"][0]["key"], "get-users")
         self.assertIn("0 tool calls yesterday", model["subject"])
 
@@ -108,11 +108,11 @@ class Report(unittest.TestCase):
             "connects": [{"day": "2026-12-07", "class": "assistant", "n": 3}],
             "first_seen_in_window": {"Claude-User": "2026-12-07"}}}
         model = rules.build(DAY, sources)
-        self.assertIn("first tool call from claude-user", model["subject"])
+        self.assertIn("2 tool calls yesterday", model["subject"])
         self.assertFalse([a for a in model["actions"] if a["key"] in ("source-posthog", "source-logs")])
         rows = {r[0]: r for r in model["funnel"]}
-        self.assertEqual(rows["Activated · tool calls"][1], "2 (Claude-User 2)")
-        self.assertEqual(rows["Got value · passed"][1], "0")
+        self.assertEqual(rows["MCP tool calls"][1], "2 (Claude-User 2)")
+        self.assertNotIn("Got value · passed", rows)
         self.assertIn("not configured", render.text_report(model))
 
     def test_markdown_issue(self):

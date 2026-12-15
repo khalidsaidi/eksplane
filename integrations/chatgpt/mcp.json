@@ -3,7 +3,7 @@
   "mcpServers": {
     "eksplane": {
       "type": "streamable-http",
-      "url": "https://eksplane.xyz/mcp",
+      "url": "https://eksplane.xyz/mcp?via=openai-plugin",
       "extensions": {
         "com.openai": {
           "auth": {

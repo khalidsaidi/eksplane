@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import collectors, config, render, rules
+from . import adoption, collectors, config, render, rules
 
 
 def yesterday():
@@ -72,7 +72,8 @@ def main(argv=None):
     existing = json.loads(path.read_text()) if path.exists() else None
 
     sources = collectors.load_fixture(args.fixture) if args.fixture else collectors.collect(day)
-    model = rules.build(day, sources, previous)
+    history = {} if args.fixture else adoption.attach(sources, Path(args.data), day)
+    model = rules.build(day, sources, previous, history)
     html_body, text_body = render.html_report(model), render.text_report(model)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

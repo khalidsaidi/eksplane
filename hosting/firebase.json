@@ -54,6 +54,8 @@
       }
     ],
     "rewrites": [
+      {"source": "/metrics/local", "run": {"serviceId": "eksplane-mcp", "region": "us-central1"}},
+      {"source": "/metrics", "run": {"serviceId": "eksplane-mcp", "region": "us-central1"}},
       {
         "source": "/mcp",
         "run": {

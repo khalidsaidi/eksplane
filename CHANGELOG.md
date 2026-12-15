@@ -2,6 +2,11 @@
 
 What changed for people who run Eksplane. Upgrade steps are in [docs/upgrading.md](docs/upgrading.md). Releases before v0.4.0 are described on the [releases page](https://github.com/khalidsaidi/eksplane/releases).
 
+## v0.5.1
+
+- Hosted plugin and setup URLs identify the distribution channel. Existing unlabelled connections continue to work.
+- Website measurements use fixed categories without a browser fingerprint. Local usage reporting is off by default and requires an explicit command-line option. See [privacy](https://eksplane.xyz/privacy/).
+
 ## v0.5.0
 
 **A practice installation you can use**

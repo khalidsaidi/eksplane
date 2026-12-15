@@ -29,6 +29,8 @@ OWNER_LOGIN = "khalidsaidi"
 RECIPIENT = os.environ.get("REPORT_TO", "khalidsaidi66@gmail.com")
 SENDER = os.environ.get("REPORT_FROM", "Eksplane <report@send.eksplane.xyz>")
 LINKS = {
+    "plugin": "https://claude.ai/directory/manage/plugins/4e392b87-cc89-41b0-8d57-998cd5a66ac9?tab=usage",
+    "connector": "https://claude.ai/directory/manage/eksplane?tab=usage",
     "posthog": f"{POSTHOG_HOST}/project/{POSTHOG_PROJECT}",
     "sentry": "https://sentry.io/issues/",
     "uptime": f"https://console.cloud.google.com/monitoring/uptime?project={GCP_PROJECT}",

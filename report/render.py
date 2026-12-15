@@ -30,6 +30,7 @@ def html_report(m):
     h2 = "margin:26px 0 8px;font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:#555"
     chips = "".join(f"<span style='display:inline-block;margin:0 6px 6px 0;padding:3px 9px;border:1px solid #d6d6d6;"
                     f"border-radius:12px;font-size:12px;color:#444'>{esc(c)}</span>" for c in m["chips"])
+    insights = "".join(f"<p>{esc(line)}</p>" for line in m["insights"])
     acts = ""
     for i, a in enumerate(m["actions"], 1):
         fg, bg = COL[a["kind"]]
@@ -49,7 +50,7 @@ def html_report(m):
         f"<tr><td style='{td};font-weight:600'>{esc(s)}</td><td style='{td}'>{esc(y)}</td>"
         f"<td style='{td};color:#555'>{esc(c)}</td><td style='{td};font-family:monospace;letter-spacing:1px'>{esc(t)}</td>"
         f"<td style='{td};color:#777;font-size:12px'>{esc(src)}</td></tr>" for s, y, c, t, src in m["funnel"])
-    stuck = ("<div style='" + h2 + "'>Where people get stuck</div><ul style='margin:0;padding-left:18px'>"
+    stuck = ("<div style='" + h2 + "'>Findings and gaps</div><ul style='margin:0;padding-left:18px'>"
              + "".join(f"<li>{esc(s)}</li>" for s in m["stuck"]) + "</ul>") if m["stuck"] else ""
     wins = ("<div style='" + h2 + "'>Wins</div><ul style='margin:0;padding-left:18px'>"
             + "".join(f"<li>{esc(w)}</li>" for w in m["wins"]) + "</ul>") if m["wins"] else ""
@@ -66,8 +67,9 @@ def html_report(m):
 <div style="font-size:12px;color:#777">Eksplane daily report · covers {esc(_date_label(m['date']))} ({esc(config.TIMEZONE)})</div>
 <div style="margin:8px 0 12px;font-size:18px;font-weight:600;line-height:1.35">{esc(m['headline'])}</div>
 <div>{chips}</div>
+<div style="{h2}">Adoption</div>{insights}
 <div style="{h2}">Actions</div>{acts}
-<div style="{h2}">Funnel · yesterday vs the 7 days before</div>
+<div style="{h2}">Activity · report day vs previous 7 days</div>
 <table role="presentation" width="100%" style="border-collapse:collapse;font-size:14px">{rows}</table>
 {stuck}{wins}{clear}
 <div style="{h2}">Sources</div>
@@ -82,6 +84,7 @@ def text_report(m):
     out = [m["subject"], "", m["headline"], ""]
     if m["chips"]:
         out += ["Since yesterday: " + " · ".join(m["chips"]), ""]
+    out += ["ADOPTION", *m["insights"], ""]
     out.append("ACTIONS")
     if not m["actions"]:
         out.append("  Nothing needs you today.")
@@ -91,12 +94,12 @@ def text_report(m):
         if a.get("go"):
             out.append(f"   Claude: go → {a['go']}")
         out.append("")
-    out += ["", "FUNNEL (yesterday vs the 7 days before)"]
+    out += ["", "ACTIVITY (report day vs previous 7 days)"]
     w = max((len(s) for s, *_ in m["funnel"]), default=0)
     for s, y, c, t, src in m["funnel"]:
         out.append(f"  {s:<{w}}  {y}" + (f"  ({c})" if c else "") + (f"  {t}" if t else "") + f"  [{src}]")
     if m["stuck"]:
-        out += ["", "WHERE PEOPLE GET STUCK"] + [f"  - {s}" for s in m["stuck"]]
+        out += ["", "FINDINGS AND GAPS"] + [f"  - {s}" for s in m["stuck"]]
     if m["wins"]:
         out += ["", "WINS"] + [f"  - {x}" for x in m["wins"]]
     if m["clear"]:
@@ -119,23 +122,24 @@ def markdown_report(m, mention=None):
     out += [f"### {m['headline']}", ""]
     if m["chips"]:
         out += ["**Since yesterday:** " + " · ".join(m["chips"]), ""]
+    out += ["## Adoption", ""] + [f"- {line}" for line in m["insights"]] + [""]
     out.append("## Actions")
     if not m["actions"]:
         out.append("Nothing needs you today.")
     badge = {"Act": "🔴 **Act**", "Watch": "🟠 **Watch**", "OK": "🟢 **OK**"}
     for i, a in enumerate(m["actions"], 1):
         go = f" · [Claude: go]({a['go']})" if a.get("go") else ""
-        out += [f"**{i}. {badge[a['kind']]} — {a['title']}**",
+        out += [f"{i}. {badge[a['kind']]} — **{a['title']}**",
                 f"- **Evidence:** {a['evidence']}",
                 f"- **Why:** {a['why']}",
                 f"- **Do:** {a['do']}",
                 f"- [Open]({a['link']}) · {a['effort']} · **{a['who']}**{go}", ""]
-    out += ["## Funnel · yesterday vs the 7 days before", "",
+    out += ["## Activity · report day vs previous 7 days", "",
             "| Stage | Yesterday | Change | 8 days | Source |", "|---|---|---|---|---|"]
     out += [f"| **{_md(s)}** | {_md(y)} | {_md(c)} | `{t}` | {_md(src)} |" if t else
             f"| **{_md(s)}** | {_md(y)} | {_md(c)} |  | {_md(src)} |" for s, y, c, t, src in m["funnel"]]
     if m["stuck"]:
-        out += ["", "## Where people get stuck"] + [f"- {s}" for s in m["stuck"]]
+        out += ["", "## Findings and gaps"] + [f"- {s}" for s in m["stuck"]]
     if m["wins"]:
         out += ["", "## Wins"] + [f"- {w}" for w in m["wins"]]
     if m["clear"]:

@@ -24,7 +24,7 @@
     <p>Follow <a href="https://github.com/khalidsaidi/eksplane/blob/main/docs/getting-started.md">the getting-started guide</a>: AWS prerequisites, network, private cluster, your application and its first release.</p>
 
     <h2>Use Eksplane from an AI assistant</h2>
-    <p>The MCP server at <code>https://eksplane.xyz/mcp</code> needs no account or key. All of its tools are read-only, and it cannot reach your AWS accounts.</p>
+    <p>The MCP server at <code>https://eksplane.xyz/mcp?via=site</code> needs no account or key. All of its tools are read-only, and it cannot reach your AWS accounts.</p>
     <table>
       <tr><th>Tool</th><th>What it does</th></tr>
       <tr><td><code>search_docs</code></td><td>Searches the Eksplane docs and links to the source</td></tr>
@@ -41,9 +41,9 @@
       <tr><td><code>get_example</code></td><td>A starting configuration file for each component and the application examples</td></tr>
     </table>
     <p><strong>Claude Code:</strong></p>
-    <pre><code>claude mcp add --transport http eksplane https://eksplane.xyz/mcp</code></pre>
+    <pre><code>claude mcp add --transport http eksplane https://eksplane.xyz/mcp?via=site</code></pre>
     <p><strong>Other MCP clients:</strong></p>
-    <pre><code>{"mcpServers": {"eksplane": {"url": "https://eksplane.xyz/mcp"}}}</code></pre>
+    <pre><code>{"mcpServers": {"eksplane": {"url": "https://eksplane.xyz/mcp?via=site"}}}</code></pre>
     <p>In Claude Code and Codex, the <code>eksplane</code> plugin adds skills for setup, environments, app onboarding, deploys and plan review, and connects this server. The optional <code>eksplane-local</code> plugin adds tools that read your checkout and, in Claude Code, a guard against production changes.</p>
     <pre><code>/plugin install eksplane --marketplace khalidsaidi/eksplane
 /plugin install eksplane-local --marketplace khalidsaidi/eksplane

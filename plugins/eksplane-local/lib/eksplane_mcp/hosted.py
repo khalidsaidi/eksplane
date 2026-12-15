@@ -10,7 +10,7 @@ from collections import defaultdict, deque
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
-from . import analytics, core
+from . import analytics, core, local_usage, measurement
 
 RATE_LIMIT = int(os.environ.get("EKSPLANE_RATE_LIMIT", "120"))  # requests per client per minute
 WINDOW = 60.0
@@ -22,7 +22,7 @@ class RateLimit(BaseHTTPMiddleware):
         self.limit, self.hits = limit, defaultdict(deque)
 
     async def dispatch(self, request, call_next):
-        if request.url.path.startswith("/mcp") and self.limit > 0:
+        if request.url.path.startswith(("/mcp", "/metrics")) and self.limit > 0:
             forwarded = request.headers.get("x-forwarded-for", "")
             client = forwarded.split(",")[0].strip() or (request.client.host if request.client else "unknown")
             now, hits = time.monotonic(), self.hits[client]
@@ -52,41 +52,19 @@ def rpc_messages(body):
     return [m for m in (parsed if isinstance(parsed, list) else [parsed]) if isinstance(m, dict)]
 
 
-def usage_events(body):
-    """(method, tool) for each JSON-RPC initialize or tools/call in a request body; arguments are never read."""
-    out = []
-    for message in rpc_messages(body):
-        if message.get("method") not in ("initialize", "tools/call"):
-            continue
-        params = message.get("params") if isinstance(message.get("params"), dict) else {}
-        tool = params.get("name") if message["method"] == "tools/call" else None
-        out.append((message["method"], tool if isinstance(tool, str) and len(tool) <= 64 else None))
-    return out
-
-
-def _tool_name(message):
-    params = message.get("params") if isinstance(message.get("params"), dict) else {}
-    tool = params.get("name")
-    return tool if isinstance(tool, str) and re.fullmatch(r"[a-z_]{1,64}", tool) else None
-
-
-HEADER_NAMES_UNTIL = os.environ.get("EKSPLANE_HEADER_NAMES_UNTIL", "2026-12-14")
-
-
 class Usage:
-    """Per request: one stdout line per initialize or tool call (method, tool, client product), one mcp_outcome line
+    """One usage line per handshake, list, prompt retrieval or tool call, one mcp_outcome line
     per tool call with a coarse outcome computed from the result, and, when PostHog is configured, one event per
     JSON-RPC message. No IP, no inputs."""
 
-    def __init__(self, app, stream=None, posthog=None, today=None):
+    def __init__(self, app, stream=None, posthog=None):
         self.app, self.stream, self.posthog = app, stream, posthog
-        self.today = today or (lambda: time.strftime("%Y-%m-%d", time.gmtime()))
 
     def _print(self, record):
         print(json.dumps({"severity": "INFO", **record}), file=self.stream or sys.stdout, flush=True)
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope.get("method") != "POST" or not scope["path"].startswith("/mcp"):
+        if scope["type"] != "http" or scope.get("method") != "POST" or scope["path"].rstrip("/") != "/mcp":
             return await self.app(scope, receive, send)
         messages, body = [], b""
         while True:
@@ -100,22 +78,17 @@ class Usage:
         headers = dict(scope.get("headers") or [])
         user_agent = headers.get(b"user-agent", b"").decode("latin-1")
         client = client_name(user_agent)
-        for method, tool in usage_events(body):
-            self._print({"message": "mcp_usage", "method": method, "tool": tool, "client": client})
-        # Every message's method name at arrival, so a request that never completes can still be identified.
-        # Names only, and only well-formed ones; never parameters.
-        arrived = [m.get("method") if isinstance(m.get("method"), str) else "(response)" for m in rpc_messages(body)]
-        self._print({"message": "mcp_arrived", "client": client,
-                     "methods": [m if re.fullmatch(r"[A-Za-z0-9_/.-]{1,64}", m) or m == "(response)" else "(other)" for m in arrived][:20]})
-        kind = analytics.traffic_class(client)
-        if kind == "assistant" and self.today() <= HEADER_NAMES_UNTIL:  # temporary: header names, never values
-            self._print({"message": "mcp_header_names", "client": client,
-                         "names": sorted({k.decode("latin-1").lower() for k in headers})})
+        common = measurement.context(scope, headers, client, analytics.traffic_class(client))
+        requests = rpc_messages(body)
+        events = [measurement.event(request, common) for request in requests]
+        for props in events:
+            if props["method"] in {"initialize", "tools/call", "tools/list", "prompts/get"}:
+                self._print({"message": "mcp_usage", **props})
+        self._print({"message": "mcp_arrived", **common, "methods": [p["method"] for p in events[:20]]})
 
         async def replay():
             return messages.pop(0) if messages else await receive()
 
-        requests = rpc_messages(body)
         if not any(r.get("method") == "tools/call" for r in requests) and not self.posthog:
             return await self.app(scope, replay, send)
         held, response = [], b""
@@ -130,7 +103,7 @@ class Usage:
                 response += message.get("body", b"")
                 if message.get("more_body"):
                     return
-                await self._send_events(requests, response, client, kind, headers)
+                await self._send_events(requests, response, events)
                 while held:
                     await send(held.pop(0))
                 return
@@ -142,23 +115,19 @@ class Usage:
             while held:  # never swallow a response if anything above failed
                 await send(held.pop(0))
 
-    async def _send_events(self, requests, response, client, kind, headers):
-        """One mcp_outcome log line per tool call (same coarse, input-free outcome) and, if configured, PostHog."""
-        replies = {m.get("id"): m for m in rpc_messages(response) if "id" in m}
-        proto = headers.get(b"mcp-protocol-version", b"").decode("latin-1")[:20] or None
-        for request in requests:
-            method = request.get("method")
-            if not isinstance(method, str) or len(method) > 64:
-                continue
-            props = {"method": method, "client": client, "class": kind, "proto": proto}
-            event = "mcp_request"
-            if method == "tools/call":
-                event, tool = "mcp_tool_call", _tool_name(request)
-                props["tool"] = tool
-                props.update(analytics.outcome(tool, replies.get(request.get("id"))))
-                self._print({"message": "mcp_outcome", **{k: v for k, v in props.items() if k != "proto"}})
+    async def _send_events(self, requests, response, events):
+        replies = {m["id"]: m for m in rpc_messages(response) if isinstance(m.get("id"), (int, str))}
+        for request, props in zip(requests, events):
+            name = "mcp_request"
+            if props["method"] == "tools/call":
+                name = "mcp_tool_call"
+                key = request.get("id")
+                reply = replies.get(key) if isinstance(key, (str, int)) else None
+                props.update(analytics.outcome(props["tool"], reply))
+                props["outcome"] = measurement.outcome_kind(props)
+                self._print({"message": "mcp_outcome", **props})
             if self.posthog:
-                await self.posthog.capture(event, props)
+                await self.posthog.capture(name, props)
 
 
 class NoStream:
@@ -191,6 +160,43 @@ async def latest_passing_run():
 
 
 def app(server, limit=RATE_LIMIT, usage_stream=None, posthog=None, fetch_run=latest_passing_run):
+    @server.custom_route("/metrics/local", methods=["POST"])
+    @server.custom_route("/metrics", methods=["POST"])
+    async def website(request):
+        # No arbitrary properties, URLs, selections, browser headers or IDs.
+        local = request.url.path == "/metrics/local"
+        if not local and request.headers.get("origin") != "https://eksplane.xyz":
+            return JSONResponse({}, status_code=403)
+        allowed = {"page": measurement.PAGES, "previous": measurement.PAGES,
+                   "referrer": measurement.REFERRERS, "action": measurement.ACTIONS}
+        try:
+            raw = bytearray()
+            async for chunk in request.stream():
+                if len(raw) + len(chunk) > 512:
+                    return JSONResponse({}, status_code=413)
+                raw.extend(chunk)
+            data = json.loads(raw)
+            if local:
+                if not local_usage.valid(data):
+                    raise ValueError
+            elif not isinstance(data, dict) or data.keys() != allowed.keys() or any(
+                    not isinstance(data[k], str) or data[k] not in values for k, values in allowed.items()):
+                raise ValueError
+        except (TypeError, ValueError):
+            return JSONResponse({}, status_code=400)
+        product = client_name(request.headers.get("user-agent", ""))
+        kind = analytics.traffic_class(product)
+        common = measurement.context(request.scope, dict(request.scope["headers"]), product,
+                                     "web" if kind == "other" else kind)
+        if local and common["class"] == "web":
+            common["class"] = "opt_in"
+        name = "local_usage" if local else "site_usage"
+        props = dict(common, **data, event_id=str(measurement.uuid4()))
+        print(json.dumps({"message": name, **props}), file=usage_stream or sys.stdout, flush=True)
+        if posthog:
+            await posthog.capture(name, props)
+        return JSONResponse({"ok": True})
+
     @server.custom_route("/health", methods=["GET"])
     async def health(request):
         return JSONResponse({"ok": True, "version": core.contracts()["version"]})

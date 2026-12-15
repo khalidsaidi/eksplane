@@ -77,7 +77,7 @@ def outcome(tool, response):
     elif tool == "review_plan":
         counts = data.get("counts") or {}
         out = {"ok": True, "verdict": data.get("verdict"), "errored": bool(data.get("errored")),
-               **{f"plan_{k.replace('-', '_')}": int(v) for k, v in counts.items() if isinstance(v, int)}}
+               **{f"plan_{k.replace('-', '_')}": int(v) for k, v in counts.items() if k in {"create", "update", "delete", "replace", "no-op", "read"} and isinstance(v, int)}}
     elif tool == "search_docs":
         results = data.get("results") or []
         out = {"ok": True, "hit": "none" if not results else "hit", "results": len(results)}
@@ -119,10 +119,10 @@ def scrub_event(event, hint=None):
     """Sentry before_send: keep the stack trace, drop anything that could carry user input or identity."""
     request = event.get("request")
     if isinstance(request, dict):
-        for key in ("data", "cookies", "query_string", "env"):
+        for key in ("data", "cookies", "query_string", "env", "url"):
             request.pop(key, None)
         request["headers"] = {k: v for k, v in (request.get("headers") or {}).items()
-                              if k.lower() in ("user-agent", "content-type", "mcp-protocol-version")}
+                              if k.lower() == "content-type" and v == "application/json"}
     event.pop("user", None)
     event.pop("extra", None)
     for exc in (event.get("exception") or {}).get("values") or []:

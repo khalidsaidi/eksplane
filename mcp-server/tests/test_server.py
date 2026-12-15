@@ -419,14 +419,14 @@ class Protocol(unittest.TestCase):
                                                                  "content": "secret_marker = 1"}}})
             self.assertEqual(called.status_code, 200, called.text)
         lines = [json.loads(line) for line in stream.getvalue().splitlines()]
-        self.assertEqual([l for l in lines if l["message"] == "mcp_usage"],
-                         [{"severity": "INFO", "message": "mcp_usage", "method": "tools/call",
-                           "tool": "check_tfvars", "client": "claude-code"}])
-        names = [l for l in lines if l["message"] == "mcp_header_names"]
-        self.assertTrue(names and "user-agent" in names[0]["names"])
+        usage = [line for line in lines if line["message"] == "mcp_usage"]
+        self.assertEqual([line["method"] for line in usage], ["tools/list", "tools/call"])
+        self.assertEqual(usage[1]["tool"], "check_tfvars")
+        self.assertNotIn("mcp_header_names", stream.getvalue())
         self.assertNotIn("claude-code/2.1", stream.getvalue())  # header names only, never values
         outcome = [l for l in lines if l["message"] == "mcp_outcome"]
         self.assertEqual(len(outcome), 1)
+        self.assertEqual(usage[1]["event_id"], outcome[0]["event_id"])
         self.assertEqual((outcome[0]["tool"], outcome[0]["class"], outcome[0]["ok"]), ("check_tfvars", "assistant", False))
         self.assertNotIn("secret_marker", stream.getvalue())
         self.assertNotIn("198.51.100.7", stream.getvalue())
