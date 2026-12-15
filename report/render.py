@@ -19,6 +19,15 @@ def _date_label(iso):
     return d.strftime("%A, %B ") + str(d.day)
 
 
+DAILY = ["Date", "Claude calls", "OpenAI calls", "Other calls", "Claude.ai installs", "Active plugin accounts"]
+DAILY_NOTE = "Calls exclude tagged tests, probes and suspected reviews. Calls use Edmonton dates and Claude exports use UTC. A dash means unavailable."
+
+
+def day_columns(m):
+    date = dt.date.fromisoformat(m["date"])
+    return ["Activity", date.strftime("%b %d"), (date - dt.timedelta(days=1)).strftime("%b %d"), "Change", "Source"]
+
+
 def _status(v):
     if v.get("skipped"):
         return esc(v["skipped"])
@@ -46,10 +55,17 @@ def html_report(m):
                  f" · {esc(a['effort'])} · <strong>{esc(a['who'])}</strong>{go}</div></td></tr></table>")
     if not acts:
         acts = "<p style='margin:0'>Nothing needs you today.</p>"
+    header = "".join(f"<th style='{td};text-align:left'>{esc(label)}</th>" for label in day_columns(m))
     rows = "".join(
         f"<tr><td style='{td};font-weight:600'>{esc(s)}</td><td style='{td}'>{esc(y)}</td>"
         f"<td style='{td};color:#555'>{esc(c)}</td><td style='{td};font-family:monospace;letter-spacing:1px'>{esc(t)}</td>"
         f"<td style='{td};color:#777;font-size:12px'>{esc(src)}</td></tr>" for s, y, c, t, src in m["funnel"])
+    daily = ""
+    if len(m["daily"]) > 1:
+        daily_rows = "".join("<tr>" + "".join(f"<td style='{td}'>{esc(v)}</td>" for v in row)
+                             + "</tr>" for row in [DAILY, *m["daily"]])
+        daily = (f"<div style='{h2}'>Day by day</div><table style='border-collapse:collapse;font-size:13px'>"
+                 f"{daily_rows}</table><p>{DAILY_NOTE}</p>")
     stuck = ("<div style='" + h2 + "'>Findings and gaps</div><ul style='margin:0;padding-left:18px'>"
              + "".join(f"<li>{esc(s)}</li>" for s in m["stuck"]) + "</ul>") if m["stuck"] else ""
     wins = ("<div style='" + h2 + "'>Wins</div><ul style='margin:0;padding-left:18px'>"
@@ -67,11 +83,10 @@ def html_report(m):
 <div style="font-size:12px;color:#777">Eksplane daily report · covers {esc(_date_label(m['date']))} ({esc(config.TIMEZONE)})</div>
 <div style="margin:8px 0 12px;font-size:18px;font-weight:600;line-height:1.35">{esc(m['headline'])}</div>
 <div>{chips}</div>
-<div style="{h2}">Adoption</div>{insights}
+<table width="100%" style="border-collapse:collapse;font-size:14px"><tr>{header}</tr>{rows}</table>
+{insights}{stuck}{daily}
 <div style="{h2}">Actions</div>{acts}
-<div style="{h2}">Activity · report day vs previous 7 days</div>
-<table role="presentation" width="100%" style="border-collapse:collapse;font-size:14px">{rows}</table>
-{stuck}{wins}{clear}
+{wins}{clear}
 <div style="{h2}">Sources</div>
 <table role="presentation" width="100%" style="border-collapse:collapse;font-size:12px;color:#666">{foot}</table>
 <div style="margin-top:12px;font-size:12px">{links}</div>
@@ -84,7 +99,12 @@ def text_report(m):
     out = [m["subject"], "", m["headline"], ""]
     if m["chips"]:
         out += ["Since yesterday: " + " · ".join(m["chips"]), ""]
-    out += ["ADOPTION", *m["insights"], ""]
+    activity = [day_columns(m), *m["funnel"]]
+    widths = [max(len(row[i]) for row in activity) for i in range(5)]
+    out += ["  ".join(value.ljust(widths[i]) for i,value in enumerate(row)).rstrip() for row in activity]
+    out += ["", *m["insights"], ""]
+    if len(m["daily"]) > 1:
+        out += ["DAY BY DAY", " | ".join(DAILY)] + [" | ".join(row) for row in m["daily"]] + [DAILY_NOTE, ""]
     out.append("ACTIONS")
     if not m["actions"]:
         out.append("  Nothing needs you today.")
@@ -94,10 +114,6 @@ def text_report(m):
         if a.get("go"):
             out.append(f"   Claude: go → {a['go']}")
         out.append("")
-    out += ["", "ACTIVITY (report day vs previous 7 days)"]
-    w = max((len(s) for s, *_ in m["funnel"]), default=0)
-    for s, y, c, t, src in m["funnel"]:
-        out.append(f"  {s:<{w}}  {y}" + (f"  ({c})" if c else "") + (f"  {t}" if t else "") + f"  [{src}]")
     if m["stuck"]:
         out += ["", "FINDINGS AND GAPS"] + [f"  - {s}" for s in m["stuck"]]
     if m["wins"]:
@@ -122,7 +138,13 @@ def markdown_report(m, mention=None):
     out += [f"### {m['headline']}", ""]
     if m["chips"]:
         out += ["**Since yesterday:** " + " · ".join(m["chips"]), ""]
-    out += ["## Adoption", ""] + [f"- {line}" for line in m["insights"]] + [""]
+    out += ["| " + " | ".join(day_columns(m)) + " |", "|---|---:|---:|---:|---|"]
+    out += ["| " + " | ".join(_md(v) for v in row) + " |" for row in m["funnel"]]
+    out += [""] + [f"- {line}" for line in m["insights"]] + [""]
+    if len(m["daily"]) > 1:
+        out += ["## Day by day", "", "| " + " | ".join(DAILY) + " |", "|---|---:|---:|---:|---:|---:|"]
+        out += ["| " + " | ".join(row) + " |" for row in m["daily"]]
+        out += ["", DAILY_NOTE, ""]
     out.append("## Actions")
     if not m["actions"]:
         out.append("Nothing needs you today.")
@@ -134,10 +156,6 @@ def markdown_report(m, mention=None):
                 f"- **Why:** {a['why']}",
                 f"- **Do:** {a['do']}",
                 f"- [Open]({a['link']}) · {a['effort']} · **{a['who']}**{go}", ""]
-    out += ["## Activity · report day vs previous 7 days", "",
-            "| Stage | Report day | Change | 8 days | Source |", "|---|---|---|---|---|"]
-    out += [f"| **{_md(s)}** | {_md(y)} | {_md(c)} | `{t}` | {_md(src)} |" if t else
-            f"| **{_md(s)}** | {_md(y)} | {_md(c)} |  | {_md(src)} |" for s, y, c, t, src in m["funnel"]]
     if m["stuck"]:
         out += ["", "## Findings and gaps"] + [f"- {s}" for s in m["stuck"]]
     if m["wins"]:

@@ -14,33 +14,10 @@ def plural(n, word, many=None):
     return f"{n} {word if n == 1 else (many or word + 's')}"
 
 
-def _fmt(n):
-    return f"{n:,}" if isinstance(n, int) else str(n)
-
-
-def compare(today, history):
-    """'3 vs 1.4/day' below 20, a percentage only when both sides are >= 20 and the change >= 25%."""
-    avg = sum(history) / len(history) if history else 0
-    if today < 20 or avg < 20:
-        return f"vs {avg:.1f}/day" if history else "no history yet"
-    change = (today - avg) / avg * 100
-    return f"{change:+.0f}%" if abs(change) >= 25 else "flat"
-
-
-SPARK = "▁▂▃▄▅▆▇█"
-
-
-def spark(values):
-    if not values or max(values) == 0:
-        return "▁" * len(values)
-    top = max(values)
-    return "".join(SPARK[min(len(SPARK) - 1, int(v / top * (len(SPARK) - 1)))] for v in values)
-
-
 class Builder:
     def __init__(self, day, sources, previous=None, history=None):
         self.history = history or {}
-        self.insights, self.publisher_summary = [], ""
+        self.insights, self.trends, self.previous_calls, self.daily = [], {}, None, []
         self.day, self.sources, self.previous = day, sources, previous or {}
         self.actions, self.chips, self.wins, self.clear, self.funnel, self.stuck = [], [], [], [], [], []
         self.days = [(day - dt.timedelta(days=i)).isoformat() for i in range(7, -1, -1)]  # 8 days, oldest first
@@ -83,24 +60,13 @@ class Builder:
             self.funnel.append(("Evaluated · GitHub", "not readable", "", "", gh["traffic_error"]))
         else:
             for name, series, index in [("GitHub visitors", views, 1), ("GitHub clones", gh.get("clones") or {}, 0)]:
-                dates = sorted(d for d in series if d <= self.days[-1])
-                if not dates:
-                    self.funnel.append((name, "not reported", "", "", "GitHub traffic"))
-                    continue
-                latest = dates[-1]
-                values = [series[d][index] for d in dates[-8:]]
-                label = _fmt(values[-1]) if latest == self.days[-1] else "pending"
-                note = f"UTC {latest}" + (f" · {_fmt(values[-1])}" if label == "pending" else "")
-                if index == 0:
-                    note += ", includes automation"
-                self.funnel.append((name, label, compare(values[-1], values[:-1]) if label != "pending" else "",
-                                    spark(values), note))
+                def value(date):
+                    return series[date][index] if date in series else None
+                adoption.daily_row(self, name, value(self.days[-1]), value(self.days[-2]), "GitHub, UTC")
         prev = (self.previous.get("github") or {}).get("data") or {}
+        for key in ("stars", "forks"):
+            adoption.daily_row(self, key.title(), gh[key], prev.get(key), "GitHub total")
         stars = gh["stars"]
-        self.funnel.append(("Spread", f"{plural(stars, 'star')} · {plural(gh['forks'], 'fork')} · "
-                            + (plural(gh['mentions'], 'mention') if gh.get('mentions') is not None else "mentions n/a"),
-                            f"{stars - prev['stars']:+d} stars" if prev.get("stars") is not None else "", "",
-                            "GitHub; mentions = code search for the domain"))
         if prev.get("stars") is not None and stars > prev["stars"]:
             self.wins.append(f"{plural(stars - prev['stars'], 'new star')} on GitHub ({stars} total).")
         ci = gh.get("ci")
@@ -237,16 +203,9 @@ class Builder:
         sc = self.data("search")
         if sc is None:
             return
-        days = sorted(sc["days"])
-        if not days:
-            self.funnel.insert(0, ("Seen · Google", "no data yet", "", "", "Search Console, ~2 days behind"))
-            return
-        last = days[-1]
-        imp = [sc["days"][d]["impressions"] for d in days]
-        self.funnel.insert(0, ("Seen · Google", f"{_fmt(imp[-1])} impressions · {sc['days'][last]['clicks']} clicks",
-                               compare(imp[-1], imp[:-1][-7:]), spark(imp[-8:]), f"Search Console, {last}"))
-        if sc["queries"]:
-            self.stuck.append("Top searches (Google): " + ", ".join(f"{q['query']} {q['impressions']}" for q in sc["queries"][:3]))
+        for label, field in [("Google impressions","impressions"), ("Google clicks","clicks")]:
+            adoption.daily_row(self, label, sc["days"].get(self.days[-1],{}).get(field),
+                               sc["days"].get(self.days[-2],{}).get(field), "Search Console, delayed")
 
     def platform(self):
         k = self.data("eks")
@@ -291,21 +250,20 @@ class Builder:
             fact = "usage not readable"
         else:
             fact = f"{self.headline_calls} tool call{'s' if self.headline_calls != 1 else ''} yesterday"
-        if self.data("claude"):
-            plugin = self.data("claude")["plugin"]
-            fact = f"{plugin['installers']} installers · {plugin['active_7d']} active in 7d · {fact}"
         n = len(self.actions)
-        subject = f"Eksplane · {n} action{'s' if n != 1 else ''} · {fact} · {health}"
-        top = self.actions[0] if self.actions else None
+        subject = f"Eksplane · {self.day.isoformat()} · {fact} · {n} action{'s' if n != 1 else ''} · {health}"
         if self.week_calls is None:
-            use = "Usage couldn't be read yesterday."
-        elif self.headline_calls:
-            use = f"{self.headline_calls} assistant-labelled tool calls (" + ", ".join(
-                f"{c} {k}" for c, k in self.headline_clients.items()) + ")."
+            headline = "Hosted MCP usage could not be read."
         else:
-            use = f"No qualifying assistant tool calls on the report day ({self.week_calls} over 7 days)."
-        headline = (self.publisher_summary + " " + use).strip() + (f" Most important: {top['title'][0].lower() + top['title'][1:]}." if top else " Nothing needs you today.")
-        return {"insights": self.insights, "date": self.day.isoformat(), "subject": subject, "headline": headline, "chips": self.chips[:4],
+            headline = f"{plural(self.headline_calls, 'qualifying MCP tool call')} on {self.day.strftime('%b %d')}"
+            if self.previous_calls is not None:
+                headline += f", compared with {self.previous_calls} on {(self.day-dt.timedelta(days=1)).strftime('%b %d')}"
+            headline += "."
+            if self.headline_clients:
+                headline += " " + ", ".join(f"{c} ({k})" for c,k in sorted(self.headline_clients.items())) + "."
+        if self.actions and self.actions[0]["kind"] == "Act":
+            headline += " " + self.actions[0]["title"] + "."
+        return {"daily": self.daily, "trends": self.trends, "insights": self.insights, "date": self.day.isoformat(), "subject": subject, "headline": headline, "chips": self.chips[:4],
                 "actions": self.actions, "funnel": self.funnel, "stuck": self.stuck, "wins": self.wins[:3],
                 "clear": self.clear, "sources": {k: {"ok": v["ok"], "as_of": v["as_of"], "error": v.get("error"), "skipped": v.get("skipped")}
                                                  for k, v in self.sources.items()}}

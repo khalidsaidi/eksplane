@@ -39,7 +39,7 @@ Tool use: `hosting/usage.sh [days]` counts connections and tool calls by day, to
 ## Measuring adoption
 
 See [the reporting guide](../docs/daily-report/measurement.md) for the
-publisher refresh, source labels, exclusions, interpretation and verification.
+daily comparisons, source labels, exclusions, interpretation and verification.
 Mark every test against production with the header `X-Eksplane-Purpose: test`.
 For manual owner sessions, use `https://eksplane.xyz/mcp?purpose=owner` and
 `https://eksplane.xyz/?purpose=owner`. Unmarked traffic cannot establish who

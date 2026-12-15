@@ -21,7 +21,7 @@ class Adoption(unittest.TestCase):
         self.assertEqual(logs["comparison"]["logs_only"],1)
         self.assertNotIn("_event_ids",hog)
         model = rules.build(dt.date(2026,12,13),sources)
-        self.assertIn("validation findings",str(model["stuck"]))
+        self.assertIn("validation findings",str(model["insights"]))
         self.assertIn("usage-difference",[a["key"] for a in model["actions"]])
 
     def test_monthly_comparisons_require_two_complete_periods(self):
@@ -54,9 +54,9 @@ class Adoption(unittest.TestCase):
                 "connector":{"attempted_30d":7,"connected_30d":6,"calling_30d":1,
                              "calls_30d":4,"callers_by_day":active}}
         model = rules.build(day,{"claude":{"ok":True,"data":data,"as_of":""}})
-        self.assertIn("36 lifetime installer accounts",model["headline"])
-        self.assertIn("1 extra active account-day ",str(model["insights"]))
-        self.assertIn("5 connected Claude accounts",str(model["stuck"]))
+        self.assertNotIn("lifetime", model["headline"])
+        self.assertEqual(dict((r[0], r[1]) for r in model["funnel"])["Active plugin accounts"], "1")
+        self.assertNotIn("30 days", str(model["insights"]))
         self.assertIn("usage not readable",model["subject"])
 
     def test_provider_lag_is_not_a_zero(self):
@@ -64,6 +64,20 @@ class Adoption(unittest.TestCase):
         data = {"stars":0, "forks":0, "views":{"2026-12-13":[4,3]}, "clones":{"2026-12-14":[0,0]}}
         model = rules.build(day,{"github":{"ok":True,"data":data,"as_of":""}})
         rows = {r[0]:r for r in model["funnel"]}
-        self.assertEqual(rows["GitHub visitors"][1],"pending")
-        self.assertIn("2026-12-13", rows["GitHub visitors"][4])
+        self.assertEqual(rows["GitHub visitors"][1:4], ("unavailable","3","—"))
         self.assertEqual(rows["GitHub clones"][1],"0")
+
+    def test_daily_report_without_publisher_or_desktop(self):
+        from report import render
+        day = dt.date(2026,12,14)
+        data = {"calls":[{"class":"assistant","client":"Claude-User","day":"2026-12-13","calls":4}],
+                "connects":[], "outcomes":[{"day":"2026-12-13","tool":"search_docs","n":4,"outcome":"no_result"}]}
+        model = rules.build(day,{"logs":{"ok":True,"data":data,"as_of":""}})
+        self.assertEqual(model["daily"][:2], [["2026-12-14","0","0","0","—","—"],
+                                             ["2026-12-13","4","0","0","—","—"]])
+        self.assertEqual(model["funnel"][0][1:4],("0","4","-4"))
+        for body in (render.markdown_report(model), render.html_report(model), render.text_report(model)):
+            self.assertIn("compared with 4 on Dec 13", body)
+            self.assertNotIn("no results", body)
+            self.assertNotIn("30 days", body)
+            self.assertNotIn("Chrome", body)

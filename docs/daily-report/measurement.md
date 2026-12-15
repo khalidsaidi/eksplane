@@ -1,22 +1,18 @@
 # Adoption measurements
 
-The daily report reads the private Claude publisher snapshot, Cloud Logging,
-PostHog, GitHub traffic and Search Console. It runs in the private
+The daily report compares the last completed day with the previous day using
+Cloud Logging, PostHog, GitHub traffic and Search Console. It runs in the private
 `khalidsaidi/eksplane-reports` workflow. Use **Run workflow** with **dry run**
 selected to inspect the report artifact without delivering an issue.
 
 ## Which figures answer which questions?
 
-- **Installed and active accounts** come from the two Claude publisher Usage
-  pages. The plugin counts installs, distinct installer accounts, active accounts,
-  new accounts and invocations. The connector counts accounts attempting to
-  connect, connected accounts and accounts calling tools. The two sets can
-  overlap. Loads, sessions, sync reach, installs and uses have different units.
-  Anthropic suppresses small breakdowns. An absent breakdown is unknown.
-- **Repeat activity** can be established when daily active account totals exceed
-  the distinct count in exactly the same window. The difference measures extra
-  active days. It cannot determine a distinct returning count by itself.
-  Active days in the hosted request logs alone cannot establish retention.
+- **Claude.ai installs and active plugin accounts** come from the daily rows
+  of an optional Claude publisher export. A private archive can supply the
+  corresponding UTC dates. The scheduled workflow has no interactive login
+  and does not require a desktop or browser. Missing figures stay unavailable.
+  The hosted server observes calls and handshakes independently of the export.
+  It cannot count installations or identify people.
 - **Discovery and intent** include search impressions and clicks, GitHub visits
   and clones, site views, referral categories, movement between pages and copies
   of setup or trial instructions. Automated clients can contribute to these
@@ -35,13 +31,11 @@ selected to inspect the report artifact without delivering an issue.
 
 ## Reading the results
 
-The report uses Edmonton days for MCP and site counters. Claude and GitHub
-use their own dated UTC observations. Compare consecutive 1, 7 and 30 day
-windows only with complete coverage. Daily snapshots fill out the history.
-Gaps remain unknown. The current publisher snapshot carries its own date even
-when re-rendering a historical report. Data over two reporting days behind
-raises a warning. The private collector uses the publisher's signed-in Chrome
-profile and reads only the dedicated usage pages. It keeps no cookies or tokens.
+Each row compares the report date with the preceding calendar date. The day-by-day
+table shows each client's calls for the last seven dates. Tool outcomes, errors,
+website paths and local activity describe the report day alone. The report uses
+Edmonton dates for MCP and website activity and UTC dates for Claude and GitHub.
+The JSON artifact retains longer comparisons separately under `trends`.
 
 The URL parameter `via` distinguishes `claude-plugin`, `codex-plugin`,
 `openai-plugin`, `registry`, `site`, `guide` and explicitly marked `direct`.

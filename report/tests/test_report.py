@@ -37,7 +37,7 @@ class Report(unittest.TestCase):
         self.assertEqual(watch[0]["kind"], "Watch")
         self.assertIn("usage not readable", model["subject"])
         self.assertNotIn("0 tool calls", model["subject"])
-        self.assertIn(("Activated", "not readable today", "", "", "PostHog and server logs"), model["funnel"])
+        self.assertIn(("MCP tool calls", "unavailable", "unavailable", "—", "PostHog and Cloud Run"), model["funnel"])
 
     def test_collector_exception_is_captured(self):
         def boom(http, day):
@@ -68,11 +68,6 @@ class Report(unittest.TestCase):
         model = rules.build(dt.date(2026, 12, 14), sources)
         self.assertEqual(model["actions"][0]["key"], "get-users")
         self.assertIn("0 tool calls yesterday", model["subject"])
-
-    def test_small_numbers_never_show_percentages(self):
-        self.assertEqual(rules.compare(3, [1, 2, 1]), "vs 1.3/day")
-        self.assertEqual(rules.compare(40, [20, 20]), "+100%")
-        self.assertEqual(rules.compare(22, [20, 20]), "flat")
 
     def test_sends_once_per_day(self):
         sent = []
@@ -111,7 +106,7 @@ class Report(unittest.TestCase):
         self.assertIn("2 tool calls yesterday", model["subject"])
         self.assertFalse([a for a in model["actions"] if a["key"] in ("source-posthog", "source-logs")])
         rows = {r[0]: r for r in model["funnel"]}
-        self.assertEqual(rows["MCP tool calls"][1], "2 (Claude-User 2)")
+        self.assertEqual(rows["MCP tool calls"][1], "2")
         self.assertNotIn("Got value · passed", rows)
         self.assertIn("not configured", render.text_report(model))
 
@@ -120,7 +115,7 @@ class Report(unittest.TestCase):
         md = render.markdown_report(model, mention="khalidsaidi")
         self.assertTrue(md.startswith("@khalidsaidi"))
         self.assertIn("## Actions", md)
-        self.assertIn("| Stage | Report day |", md)
+        self.assertIn("| Activity | Dec 07 | Dec 06 |", md)
         got = {}
         with mock.patch.dict("os.environ", {"REPORT_REPO": "khalidsaidi/eksplane-reports", "REPORT_REPO_TOKEN": "t"}):
             url = cli.deliver_github(model, md, post=lambda repo, p: got.update(p, repo=repo) or "u")

@@ -1,14 +1,21 @@
-Eksplane · 3 actions · 4 tool calls yesterday · all healthy
+Eksplane · 2026-12-07 · 4 tool calls yesterday · 3 actions · all healthy
 
-4 assistant-labelled tool calls (Claude-User 3, openai-mcp 1). Most important: eks could not be read.
+4 qualifying MCP tool calls on Dec 07. Claude-User (3), openai-mcp (1).
 
-ADOPTION
-Claude publisher figures unavailable. Installers and returning accounts are unknown.
-Assistant-labelled calls, including possible owner activity and unmarked evaluations. 1d 4 (prior period incomplete) · 7d insufficient history · 30d insufficient history. Each comparison uses the immediately preceding period.
-Capabilities over 7 days · check_tfvars 1 findings · release_info 2 success · search_docs 1 no result
-Only PostHog available. Cross-provider reconciliation unavailable.
-No distribution source was recorded for this week's assistant calls. Direct and legacy traffic may overlap.
-No verified link from a visit to an install, a particular person or a deployment. Local activity without explicit opt-in is unmeasured.
+Activity                Dec 07  Dec 06       Change  Source
+MCP tool calls          4       unavailable  —       PostHog
+MCP handshakes          5       unavailable  —       PostHog
+Site page views         14      0            +14     Website
+Setup and trial copies  2       0            +2      Website
+GitHub visitors         7       5            +2      GitHub, UTC
+GitHub clones           30      unavailable  —       GitHub, UTC
+Stars                   1       unavailable  —       GitHub total
+Forks                   0       unavailable  —       GitHub total
+
+check_tfvars · 1 with validation findings
+release_info · 2 successful
+search_docs · 1 with no results
+Claude marketplace figures are unavailable for this date.
 
 ACTIONS
 1. [WATCH] eks could not be read
@@ -35,18 +42,8 @@ ACTIONS
    5 min · You
 
 
-ACTIVITY (report day vs previous 7 days)
-  MCP handshakes          5  (vs 0.3/day)  ▁▁▁▁▁▁▃█  [PostHog, assistant clients]
-  MCP tool calls          4 (Claude-User 3, openai-mcp 1)  (vs 0.3/day)  ▁▁▁▁▁▁▄█  [PostHog]
-  Site page views         14  (vs 0.0/day)  ▁▁▁▁▁▁▁█  [page loads, including possible automation]
-  Setup and trial copies  2  (vs 0.0/day)  ▁▁▁▁▁▁▁█  [intent only]
-  GitHub visitors         7  (vs 15.5/day)  █▂▂  [UTC 2026-12-07]
-  GitHub clones           30  (no history yet)  █  [UTC 2026-12-07, includes automation]
-  Spread                  1 star · 0 forks · 1 mention  [GitHub; mentions = code search for the domain]
-
 FINDINGS AND GAPS
-  - 1 checks returned validation findings. The checks ran successfully.
-  - 1 empty searches over 7 days.
+  - Only PostHog available. Cross-provider reconciliation unavailable.
 
 OK · All clear: CI green, 0 security alerts, server 0.3.0 = latest release, MCP Registry 0.3.0 active, uptime 100% (140 ms), spend ~$0.05/day, 0 new errors (0 unresolved), TLS 85 d, domain 360 d
 
