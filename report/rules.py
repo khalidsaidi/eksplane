@@ -77,18 +77,24 @@ class Builder:
         if gh is None:
             return
         views = gh.get("views") or {}
-        y = views.get(self.days[-1], [0, 0])
-        hist = [views.get(d, [0, 0])[1] for d in self.days[:-1]]
         if "traffic_skipped" in gh:
             self.funnel.append(("Evaluated · GitHub", "not measured yet", "", "", "GitHub traffic needs GH_READ_TOKEN"))
         elif "traffic_error" in gh:
             self.funnel.append(("Evaluated · GitHub", "not readable", "", "", gh["traffic_error"]))
         else:
-            self.funnel.append(("Evaluated · GitHub visitors", _fmt(y[1]), compare(y[1], hist),
-                                spark([views.get(d, [0, 0])[1] for d in self.days]), "GitHub traffic, ~1 day lag"))
-            clones = gh.get("clones") or {}
-            self.funnel.append(("GitHub clones", _fmt(clones.get(self.days[-1],[0])[0]), "", "",
-                                "UTC day, includes automation"))
+            for name, series, index in [("GitHub visitors", views, 1), ("GitHub clones", gh.get("clones") or {}, 0)]:
+                dates = sorted(d for d in series if d <= self.days[-1])
+                if not dates:
+                    self.funnel.append((name, "not reported", "", "", "GitHub traffic"))
+                    continue
+                latest = dates[-1]
+                values = [series[d][index] for d in dates[-8:]]
+                label = _fmt(values[-1]) if latest == self.days[-1] else "pending"
+                note = f"UTC {latest}" + (f" · {_fmt(values[-1])}" if label == "pending" else "")
+                if index == 0:
+                    note += ", includes automation"
+                self.funnel.append((name, label, compare(values[-1], values[:-1]) if label != "pending" else "",
+                                    spark(values), note))
         prev = (self.previous.get("github") or {}).get("data") or {}
         stars = gh["stars"]
         self.funnel.append(("Spread", f"{plural(stars, 'star')} · {plural(gh['forks'], 'fork')} · "
@@ -285,6 +291,9 @@ class Builder:
             fact = "usage not readable"
         else:
             fact = f"{self.headline_calls} tool call{'s' if self.headline_calls != 1 else ''} yesterday"
+        if self.data("claude"):
+            plugin = self.data("claude")["plugin"]
+            fact = f"{plugin['installers']} installers · {plugin['active_7d']} active in 7d · {fact}"
         n = len(self.actions)
         subject = f"Eksplane · {n} action{'s' if n != 1 else ''} · {fact} · {health}"
         top = self.actions[0] if self.actions else None
@@ -294,7 +303,7 @@ class Builder:
             use = f"{self.headline_calls} assistant-labelled tool calls (" + ", ".join(
                 f"{c} {k}" for c, k in self.headline_clients.items()) + ")."
         else:
-            use = f"No assistant-labelled tool calls on the report day ({self.week_calls} over 7 days)."
+            use = f"No qualifying assistant tool calls on the report day ({self.week_calls} over 7 days)."
         headline = (self.publisher_summary + " " + use).strip() + (f" Most important: {top['title'][0].lower() + top['title'][1:]}." if top else " Nothing needs you today.")
         return {"insights": self.insights, "date": self.day.isoformat(), "subject": subject, "headline": headline, "chips": self.chips[:4],
                 "actions": self.actions, "funnel": self.funnel, "stuck": self.stuck, "wins": self.wins[:3],

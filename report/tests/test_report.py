@@ -120,7 +120,7 @@ class Report(unittest.TestCase):
         md = render.markdown_report(model, mention="khalidsaidi")
         self.assertTrue(md.startswith("@khalidsaidi"))
         self.assertIn("## Actions", md)
-        self.assertIn("| Stage | Yesterday |", md)
+        self.assertIn("| Stage | Report day |", md)
         got = {}
         with mock.patch.dict("os.environ", {"REPORT_REPO": "khalidsaidi/eksplane-reports", "REPORT_REPO_TOKEN": "t"}):
             url = cli.deliver_github(model, md, post=lambda repo, p: got.update(p, repo=repo) or "u")

@@ -74,6 +74,9 @@ def main(argv=None):
     sources = collectors.load_fixture(args.fixture) if args.fixture else collectors.collect(day)
     history = {} if args.fixture else adoption.attach(sources, Path(args.data), day)
     model = rules.build(day, sources, previous, history)
+    if day > yesterday() and not args.fixture:
+        model["headline"] = "Partial day. " + model["headline"]
+        model["subject"] = model["subject"].replace("yesterday", "so far")
     html_body, text_body = render.html_report(model), render.text_report(model)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

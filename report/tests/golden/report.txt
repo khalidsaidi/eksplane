@@ -36,13 +36,13 @@ ACTIONS
 
 
 ACTIVITY (report day vs previous 7 days)
-  MCP handshakes               5  (vs 0.3/day)  ▁▁▁▁▁▁▃█  [PostHog, assistant clients]
-  MCP tool calls               4 (Claude-User 3, openai-mcp 1)  (vs 0.3/day)  ▁▁▁▁▁▁▄█  [PostHog]
-  Site page views              14  (vs 0.0/day)  ▁▁▁▁▁▁▁█  [page loads, including possible automation]
-  Setup and trial copies       2  (vs 0.0/day)  ▁▁▁▁▁▁▁█  [intent only]
-  Evaluated · GitHub visitors  7  (vs 4.4/day)  ▁▁▁▁▁█▂▂  [GitHub traffic, ~1 day lag]
-  GitHub clones                30  [UTC day, includes automation]
-  Spread                       1 star · 0 forks · 1 mention  [GitHub; mentions = code search for the domain]
+  MCP handshakes          5  (vs 0.3/day)  ▁▁▁▁▁▁▃█  [PostHog, assistant clients]
+  MCP tool calls          4 (Claude-User 3, openai-mcp 1)  (vs 0.3/day)  ▁▁▁▁▁▁▄█  [PostHog]
+  Site page views         14  (vs 0.0/day)  ▁▁▁▁▁▁▁█  [page loads, including possible automation]
+  Setup and trial copies  2  (vs 0.0/day)  ▁▁▁▁▁▁▁█  [intent only]
+  GitHub visitors         7  (vs 15.5/day)  █▂▂  [UTC 2026-12-07]
+  GitHub clones           30  (no history yet)  █  [UTC 2026-12-07, includes automation]
+  Spread                  1 star · 0 forks · 1 mention  [GitHub; mentions = code search for the domain]
 
 FINDINGS AND GAPS
   - 1 checks returned validation findings. The checks ran successfully.

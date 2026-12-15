@@ -135,7 +135,7 @@ def markdown_report(m, mention=None):
                 f"- **Do:** {a['do']}",
                 f"- [Open]({a['link']}) · {a['effort']} · **{a['who']}**{go}", ""]
     out += ["## Activity · report day vs previous 7 days", "",
-            "| Stage | Yesterday | Change | 8 days | Source |", "|---|---|---|---|---|"]
+            "| Stage | Report day | Change | 8 days | Source |", "|---|---|---|---|---|"]
     out += [f"| **{_md(s)}** | {_md(y)} | {_md(c)} | `{t}` | {_md(src)} |" if t else
             f"| **{_md(s)}** | {_md(y)} | {_md(c)} |  | {_md(src)} |" for s, y, c, t, src in m["funnel"]]
     if m["stuck"]:

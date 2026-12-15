@@ -64,8 +64,14 @@ never the keys. Legacy events can only be compared as counts. Delays, missing
 responses, outages and different instrumentation dates can cause discrepancies.
 The report falls back to PostHog when logs fail. It never adds both counts.
 
-For a controlled check, send a tagged initialize, tools/list and tools/call to
-each manifest URL, and inspect the private dry-run snapshot. The `marked` rows
+The report separates a documented launch check and flags the OpenAI submission
+sequence as possible evaluation traffic. A rapid trial, proof lookup, configuration
+check, plan review and one or two searches within 90 seconds can also be a real
+evaluation by a prospective user. The report preserves the flagged count separately.
+
+For a controlled check, run `python hosting/check_adoption.py` with the server's
+HTTP dependencies installed. This sends tagged initialize, tools/list and
+tools/call requests to each distributed hosted URL. Inspect the private dry-run snapshot. The `marked` rows
 should increase and the assistant counts should exclude the checks. Test the
 website at `/?purpose=test` and check the opt-in and default local paths
 separately. The private workflow's artifact includes HTML, text, Markdown and JSON.

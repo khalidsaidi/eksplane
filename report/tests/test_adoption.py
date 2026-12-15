@@ -55,6 +55,15 @@ class Adoption(unittest.TestCase):
                              "calls_30d":4,"callers_by_day":active}}
         model = rules.build(day,{"claude":{"ok":True,"data":data,"as_of":""}})
         self.assertIn("36 lifetime installer accounts",model["headline"])
-        self.assertIn("1 extra active account-days",str(model["insights"]))
+        self.assertIn("1 extra active account-day ",str(model["insights"]))
         self.assertIn("5 connected Claude accounts",str(model["stuck"]))
         self.assertIn("usage not readable",model["subject"])
+
+    def test_provider_lag_is_not_a_zero(self):
+        day = dt.date(2026,12,14)
+        data = {"stars":0, "forks":0, "views":{"2026-12-13":[4,3]}, "clones":{"2026-12-14":[0,0]}}
+        model = rules.build(day,{"github":{"ok":True,"data":data,"as_of":""}})
+        rows = {r[0]:r for r in model["funnel"]}
+        self.assertEqual(rows["GitHub visitors"][1],"pending")
+        self.assertIn("2026-12-13", rows["GitHub visitors"][4])
+        self.assertEqual(rows["GitHub clones"][1],"0")

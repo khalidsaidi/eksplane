@@ -200,7 +200,8 @@ def publisher(builder):
             builder.insights.append("No repeat active days detected across those 28 days. The daily account counts "
                                     "sum to the 28-day distinct count. Within-day repeats are possible.")
         elif None not in totals and sum(totals) > p["active_28d"]:
-            builder.insights.append(f"{sum(totals)-p['active_28d']} extra active account-days beyond first use in 28 days. "
+            extra = sum(totals) - p["active_28d"]
+            builder.insights.append(f"{extra} extra active account-day{'s' if extra != 1 else ''} beyond first use in 28 days. "
                                     "The distinct returning count is unavailable.")
         else:
             builder.insights.append("Insufficient comparable daily data to establish return activity.")
@@ -307,7 +308,7 @@ def usage(builder):
     if days[1] < "2026-12-15" and chosen.get("channels"):
         builder.insights.append("Source labels and Cloud Run tool-list measurements began on 14 December. Earlier values are incomplete.")
     if connections[end] and not counts[end]:
-        builder.stuck.append("Handshakes but no assistant tool calls on the report day. Individual drop-off is unknown.")
+        builder.stuck.append("Handshakes but no qualifying assistant tool calls on the report day. Individual drop-off is unknown.")
     excluded = Counter()
     for r in chosen.get("excluded", []):
         if r["day"] in days[1:] and r["method"] == "tools/call":
