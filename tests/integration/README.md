@@ -158,7 +158,7 @@ serves each node's corresponding instance identity with IMDSv2 required.
 | Authentication | AWS CLI signed tokens pass through the actual IAM Authenticator and Kubernetes API; namespace permissions, unmapped identities and wrong-cluster tokens are checked. |
 | Web identity | Native webhook injection, projected-token signatures, complete SDK credential exchange, an allowed write, a denied deletion and invalid token/role cases. |
 | Traffic | Native ALB reconciliation, listener/target-based routing, host/path boundaries, health behavior, fail-open, empty groups and rollout traffic. |
-| Optional cache | Original operator configuration, endpoint publication, TLS client traffic, replica write rejection, emulated failover and retention preflight. |
+| Optional cache | Original operator configuration, endpoint publication, TLS client traffic from a Lambda in the emulated cache VPC, replica write rejection, emulated failover and retention preflight. |
 | Environment lifecycle | Configuration/secret changes, workload/namespace/claim removal, independent state cleanup, recreation with retained data, and unaffected neighboring environments. |
 | Your own application | An application the platform has not seen is given image and release projects in `dev`'s configuration, built, released with the workload chart and served, with the running shop untouched. |
 
