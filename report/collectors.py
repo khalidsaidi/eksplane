@@ -74,7 +74,8 @@ def posthog(http, day):
     d = f"toDate(toTimeZone(timestamp, '{tz}'))"
     window = f"{d} >= toDate('{start}') AND {d} <= toDate('{end}')"
     # Match the same per-event keys across systems. Never group users by the shared PostHog anonymous ID.
-    sql = f"""SELECT toString({d}) AS day, event, properties.method AS method,
+    sql = f"""SELECT toUnixTimestamp64Micro(timestamp) AS micros, toString(uuid) AS event_uuid,
+           toString({d}) AS day, event, properties.method AS method,
            properties.class AS kind, properties.client AS client, properties.channel AS channel,
            properties.tool AS tool, properties.outcome AS outcome, properties.event_id AS event_id, properties.purpose AS purpose,
            properties.page AS page, properties.action AS action, properties.referrer AS referrer,
@@ -84,10 +85,16 @@ def posthog(http, day):
            OR (event='mcp_request' AND properties.method IN ('initialize','tools/list','prompts/get')))
            AND coalesce(properties.class,'') != 'monitor'
            AND coalesce(properties.client,'') != 'GoogleStackdriverMonitoring-UptimeChecks'
-           ORDER BY timestamp, uuid LIMIT 5000"""
+           """
     records = []
     while True:
-        page = _hogql(http, sql + f" OFFSET {len(records)}")
+        cursor = ""
+        if records:
+            from uuid import UUID
+            last = records[-1]
+            micros, event_uuid = int(last["micros"]), UUID(last["event_uuid"])
+            cursor = f" AND (toUnixTimestamp64Micro(timestamp), toString(uuid)) > ({micros}, '{event_uuid}')"
+        page = _hogql(http, sql + cursor + " ORDER BY timestamp, toString(uuid) LIMIT 5000")
         for r in page:
             r["class"] = r["kind"]
             if r["event"] == "local_usage":
