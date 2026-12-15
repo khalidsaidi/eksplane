@@ -320,6 +320,14 @@ def usage(builder):
     if excluded:
         builder.insights.append("Excluded tool calls over 7 days · " + ", ".join(f"{k} {v}" for k,v in sorted(excluded.items()))
                                 + ". Uptime probes are filtered before counting.")
+    audit = (ph or {}).get("privacy")
+    if audit and audit["unexpected"]:
+        builder.act("Act", "Check analytics privacy", f"{audit['unexpected']} events have unexpected fields or identity.",
+                    "The measurement contract permits only anonymous metadata.",
+                    "Inspect the sending code and stop unexpected collection.",config.LINKS["posthog"],
+                    "5 min","You","blocks","today","privacy")
+    elif audit and audit["checked"]:
+        builder.clear.append(f"no flagged input or identity fields in {audit['checked']} analytics events")
     if logs and ph:
         l, h = [sum(r["calls"] for r in s["calls"] if r["class"] == "assistant") for s in (logs, ph)]
         comparison = logs.get("comparison")

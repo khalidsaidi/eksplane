@@ -58,7 +58,8 @@ def _hogql(http, sql):
     key = os.environ["POSTHOG_API_KEY"]
     r = http.client.post(f"{config.POSTHOG_HOST}/api/projects/{config.POSTHOG_PROJECT}/query/",
                          headers={"authorization": f"Bearer {key}"},
-                         json={"query": {"kind": "HogQLQuery", "query": sql}, "name": "eksplane-report"})
+                         json={"query": {"kind": "HogQLQuery", "query": sql}, "name": "eksplane-report",
+                               "refresh": "force_blocking"})
     if r.status_code >= 400:  # PostHog explains bad queries in the body; it never contains the key
         raise RuntimeError(f"PostHog {r.status_code}: {r.text[:300]}")
     body = r.json()
@@ -131,6 +132,17 @@ def posthog(http, day):
     data["site"] = _hogql(http, f"""SELECT toString({d}) AS day, countIf(event = '$pageview') AS views,
            countIf(event LIKE 'copy_config%') AS copies, countIf(event LIKE 'open_%') AS opens
            FROM events WHERE {window} AND properties.$lib = 'web' GROUP BY day""")
+    # Only count unexpected metadata. Never retrieve the values themselves.
+    audit = _hogql(http, f"""SELECT count() AS checked,
+           countIf(isNotNull(properties.arguments) OR isNotNull(properties.plan_json)
+             OR isNotNull(properties.content) OR isNotNull(properties.query)
+             OR isNotNull(properties.prompt) OR isNotNull(properties.config)
+             OR isNotNull(properties.user_id) OR isNotNull(properties.session_id)
+             OR isNotNull(properties.install_id) OR isNotNull(properties.email)
+             OR distinct_id != 'anon') AS unexpected
+           FROM events WHERE {window} AND toString(properties.schema) = '2'
+             AND event IN ('site_usage','local_usage','mcp_tool_call','mcp_request')""")
+    data["privacy"] = audit[0]
     return data
 
 
