@@ -1,0 +1,87 @@
+{
+ "format_version": "1.2",
+ "terraform_version": "1.17.3",
+ "variables": {
+  "token": {
+   "value": "CANARY-SECRET-DO-NOT-PRINT"
+  }
+ },
+ "prior_state": {
+  "values": {
+   "root_module": {
+    "resources": [
+     {
+      "values": {
+       "secret": "CANARY-SECRET-DO-NOT-PRINT"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "resource_changes": [
+  {
+   "address": "kubernetes_namespace.namespace",
+   "mode": "managed",
+   "type": "kubernetes_namespace",
+   "name": "namespace",
+   "change": {
+    "actions": [
+     "delete"
+    ],
+    "before": {
+     "note": "CANARY-SECRET-DO-NOT-PRINT"
+    },
+    "after": {
+     "note": "CANARY-SECRET-DO-NOT-PRINT"
+    },
+    "before_sensitive": {},
+    "after_sensitive": {
+     "note": true
+    }
+   }
+  },
+  {
+   "address": "aws_codebuild_project.project[\"image\"]",
+   "mode": "managed",
+   "type": "aws_codebuild_project",
+   "name": "project[\"image\"]",
+   "change": {
+    "actions": [
+     "delete"
+    ],
+    "before": {
+     "note": "CANARY-SECRET-DO-NOT-PRINT"
+    },
+    "after": {
+     "note": "CANARY-SECRET-DO-NOT-PRINT"
+    },
+    "before_sensitive": {},
+    "after_sensitive": {
+     "note": true
+    }
+   }
+  },
+  {
+   "address": "kubernetes_config_map.config[\"runtime\"]",
+   "mode": "managed",
+   "type": "kubernetes_config_map",
+   "name": "config[\"runtime\"]",
+   "change": {
+    "actions": [
+     "delete"
+    ],
+    "before": {
+     "note": "CANARY-SECRET-DO-NOT-PRINT"
+    },
+    "after": {
+     "note": "CANARY-SECRET-DO-NOT-PRINT"
+    },
+    "before_sensitive": {},
+    "after_sensitive": {
+     "note": true
+    }
+   }
+  }
+ ]
+}

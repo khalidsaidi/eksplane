@@ -1,0 +1,31 @@
+# Values for Eksplane's workload chart (charts/workload). Replace every REPLACE_ value.
+# The release job supplies image.repository and image.tag; do not set them here.
+containerPort: REPLACE_WITH_PORT   # integer: the port the process binds inside the container
+replicaCount: 2                    # 2 or more keeps a pod serving while another is replaced
+service:
+  port: 80                         # the Service forwards this port to the container port
+readinessProbe:
+  httpGet:
+    path: REPLACE_WITH_HEALTH_PATH # a route that answers 2xx without credentials
+    port: http                     # the chart names the container port "http"
+  initialDelaySeconds: 5
+  periodSeconds: 10
+# No health route? Use this probe instead; it only shows that the port accepts connections.
+# readinessProbe:
+#   tcpSocket:
+#     port: http
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+# Non-secret configuration:
+# env:
+#   - name: APP_MODE
+#     value: production
+# Secrets: reference a Kubernetes Secret the operator creates through application_secrets.
+# Never write a secret value in this file.
+# envFrom:
+#   - secretRef:
+#       name: credentials

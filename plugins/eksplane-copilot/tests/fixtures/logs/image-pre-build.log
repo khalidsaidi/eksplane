@@ -1,0 +1,5 @@
+# Synthetic log written for the tests; not captured from a real build.
+[Container] Entering phase PRE_BUILD
+[Container] Running command set -euo pipefail
+/codebuild/output/tmp/script.sh: line 9: IMAGE_TAG: Set the release tag
+[Container] Phase complete: PRE_BUILD State: FAILED

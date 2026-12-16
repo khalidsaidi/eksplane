@@ -1,0 +1,66 @@
+{
+ "format_version": "1.2",
+ "terraform_version": "1.17.3",
+ "variables": {
+  "token": {
+   "value": "CANARY-SECRET-DO-NOT-PRINT"
+  }
+ },
+ "prior_state": {
+  "values": {
+   "root_module": {
+    "resources": [
+     {
+      "values": {
+       "secret": "CANARY-SECRET-DO-NOT-PRINT"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "resource_changes": [
+  {
+   "address": "kubernetes_namespace.namespace",
+   "mode": "managed",
+   "type": "kubernetes_namespace",
+   "name": "namespace",
+   "change": {
+    "actions": [
+     "no-op"
+    ],
+    "before": {
+     "note": "CANARY-SECRET-DO-NOT-PRINT"
+    },
+    "after": {
+     "note": "CANARY-SECRET-DO-NOT-PRINT"
+    },
+    "before_sensitive": {},
+    "after_sensitive": {
+     "note": true
+    }
+   }
+  },
+  {
+   "address": "data.aws_caller_identity.current",
+   "mode": "data",
+   "type": "aws_caller_identity",
+   "name": "current",
+   "change": {
+    "actions": [
+     "read"
+    ],
+    "before": {
+     "note": "CANARY-SECRET-DO-NOT-PRINT"
+    },
+    "after": {
+     "note": "CANARY-SECRET-DO-NOT-PRINT"
+    },
+    "before_sensitive": {},
+    "after_sensitive": {
+     "note": true
+    }
+   }
+  }
+ ]
+}

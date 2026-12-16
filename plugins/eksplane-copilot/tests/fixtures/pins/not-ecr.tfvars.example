@@ -1,0 +1,29 @@
+# Synthetic input for check_release_pins.py. Account 444455556666 does not exist.
+codebuild_projects = {
+  image = {
+    create             = true
+    repository_url     = "https://github.com/acme/shop.git"
+    source_version     = "3f2c1e0d9b8a7f6e5d4c3b2a1908f7e6d5c4b3a2"
+    buildspec_template = "build-image"
+    privileged_mode    = true
+    environment_variables = [
+      { name = "ARTIFACT_REGION", value = "AUTO" },
+      { name = "IMAGE_REPOSITORY", value = "docker.io/acme/shop" },
+      { name = "IMAGE_TAG", value = "release-3f2c1e0" }
+    ]
+  }
+  release = {
+    create             = true
+    repository_url     = "https://github.com/acme/shop.git"
+    source_version     = "3f2c1e0d9b8a7f6e5d4c3b2a1908f7e6d5c4b3a2"
+    buildspec_template = "deploy-helm"
+    environment_variables = [
+      { name = "EKS_CLUSTER_NAME", value = "AUTO" },
+      { name = "NAMESPACE", value = "AUTO" },
+      { name = "RELEASE_NAME", value = "shop" },
+      { name = "HELM_CHART", value = "charts/workload" }, // chart in the application repository
+      { name = "IMAGE_REPOSITORY", value = "docker.io/acme/shop" },
+      { name = "IMAGE_TAG", value = "release-3f2c1e0" }
+    ]
+  }
+}

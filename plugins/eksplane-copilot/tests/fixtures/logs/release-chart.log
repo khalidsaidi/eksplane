@@ -1,0 +1,5 @@
+# Synthetic log written for the tests; not captured from a real build.
+[Container] Entering phase BUILD
+Error: UPGRADE FAILED: execution error at (workload/templates/ingress.yaml:3:15): ingress.hosts must be supplied
+export SESSION_TOKEN=CANARY-SECRET-DO-NOT-PRINT
+[Container] Phase complete: BUILD State: FAILED

@@ -1,0 +1,4 @@
+# Synthetic log written for the tests; not captured from a real build.
+[Container] Entering phase PRE_BUILD
+IMAGE_REPOSITORY must target a private ECR registry.
+[Container] Phase complete: PRE_BUILD State: FAILED

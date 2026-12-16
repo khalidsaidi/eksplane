@@ -1,0 +1,72 @@
+{
+ "format_version": "1.2",
+ "terraform_version": "1.17.3",
+ "variables": {
+  "token": {
+   "value": "CANARY-SECRET-DO-NOT-PRINT"
+  }
+ },
+ "prior_state": {
+  "values": {
+   "root_module": {
+    "resources": [
+     {
+      "values": {
+       "secret": "CANARY-SECRET-DO-NOT-PRINT"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "resource_changes": [
+  {
+   "address": "aws_cloudwatch_event_rule.rule[\"release\"]",
+   "mode": "managed",
+   "type": "aws_cloudwatch_event_rule",
+   "name": "rule[\"release\"]",
+   "change": {
+    "actions": [
+     "delete"
+    ],
+    "before": {
+     "note": "CANARY-SECRET-DO-NOT-PRINT"
+    },
+    "after": {
+     "note": "CANARY-SECRET-DO-NOT-PRINT"
+    },
+    "before_sensitive": {},
+    "after_sensitive": {
+     "note": true
+    }
+   }
+  },
+  {
+   "address": "aws_iam_role_policy.build",
+   "mode": "managed",
+   "type": "aws_iam_role_policy",
+   "name": "build",
+   "change": {
+    "actions": [
+     "delete",
+     "create"
+    ],
+    "before": {
+     "note": "CANARY-SECRET-DO-NOT-PRINT"
+    },
+    "after": {
+     "note": "CANARY-SECRET-DO-NOT-PRINT"
+    },
+    "before_sensitive": {},
+    "after_sensitive": {
+     "note": true
+    },
+    "replace_paths": [
+     [
+      "policy"
+     ]
+    ]
+   }
+  }
+ ]
+}

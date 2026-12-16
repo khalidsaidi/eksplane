@@ -252,6 +252,12 @@ codex plugin add eksplane@eksplane
 codex plugin add eksplane-local@eksplane
 ```
 
+For GitHub Copilot (VS Code agent mode and Copilot CLI) there is a third, separate plugin in [`plugins/eksplane-copilot`](plugins/eksplane-copilot/README.md). It connects no server. Its four skills work in your own repositories and check their results on your machine with bundled scripts: `prepare-app-for-eksplane` (find the port and health route, write `deploy.values.yaml`, build and render with the release job's flags), `pin-release` (pin both projects to one pushed commit and tag, or promote without rebuilding), `triage-failed-release` (from the failed phase and guard message to the cause) and `gate-plan` (classify a plan as safe, needs review or blocked without exposing its values).
+
+```bash
+copilot plugin install /path/to/eksplane/plugins/eksplane-copilot
+```
+
 In the practice installation an agent can run every step itself, because nothing there is real. On your AWS accounts, production `--execute` runs stay with the operator at a terminal, with or without the plugins.
 
 ## References

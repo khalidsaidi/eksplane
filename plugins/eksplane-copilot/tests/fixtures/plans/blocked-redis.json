@@ -1,0 +1,72 @@
+{
+ "format_version": "1.2",
+ "terraform_version": "1.17.3",
+ "variables": {
+  "token": {
+   "value": "CANARY-SECRET-DO-NOT-PRINT"
+  }
+ },
+ "prior_state": {
+  "values": {
+   "root_module": {
+    "resources": [
+     {
+      "values": {
+       "secret": "CANARY-SECRET-DO-NOT-PRINT"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "resource_changes": [
+  {
+   "address": "aws_elasticache_replication_group.redis[\"sessions\"]",
+   "mode": "managed",
+   "type": "aws_elasticache_replication_group",
+   "name": "redis[\"sessions\"]",
+   "change": {
+    "actions": [
+     "delete",
+     "create"
+    ],
+    "before": {
+     "note": "CANARY-SECRET-DO-NOT-PRINT"
+    },
+    "after": {
+     "note": "CANARY-SECRET-DO-NOT-PRINT"
+    },
+    "before_sensitive": {},
+    "after_sensitive": {
+     "note": true
+    },
+    "replace_paths": [
+     [
+      "at_rest_encryption_enabled"
+     ]
+    ]
+   }
+  },
+  {
+   "address": "aws_ssm_parameter.redis_endpoint_master[\"sessions\"]",
+   "mode": "managed",
+   "type": "aws_ssm_parameter",
+   "name": "redis_endpoint_master[\"sessions\"]",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "before": {
+     "note": "CANARY-SECRET-DO-NOT-PRINT"
+    },
+    "after": {
+     "note": "CANARY-SECRET-DO-NOT-PRINT"
+    },
+    "before_sensitive": {},
+    "after_sensitive": {
+     "note": true
+    }
+   }
+  }
+ ]
+}

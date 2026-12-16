@@ -1,0 +1,5 @@
+# Synthetic log written for the tests; not captured from a real build.
+[Container] Entering phase BUILD
+Step 4/9 : RUN npm ci
+npm error code ERESOLVE
+[Container] Phase complete: BUILD State: FAILED

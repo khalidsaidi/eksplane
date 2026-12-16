@@ -1,0 +1,13 @@
+/* Synthetic promotion target: staging runs only the release project. */
+environment = "staging"
+codebuild_projects = {
+  release = {
+    source_version     = "3f2c1e0d9b8a7f6e5d4c3b2a1908f7e6d5c4b3a2"
+    buildspec_template = "deploy-helm"
+    environment_variables = [
+      { name = "RELEASE_NAME", value = "shop" },
+      { name = "IMAGE_REPOSITORY", value = "444455556666.dkr.ecr.us-west-2.amazonaws.com/shop" },
+      { name = "IMAGE_TAG", value = "release-3f2c1e0" }
+    ]
+  }
+}

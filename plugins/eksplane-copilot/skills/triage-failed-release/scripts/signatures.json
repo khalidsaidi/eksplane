@@ -1,0 +1,285 @@
+{
+ "taken_from": "khalidsaidi/eksplane v0.5.1",
+ "signatures": [
+  {
+   "id": "image-no-repository",
+   "where": "image project",
+   "stage": "pre_build",
+   "match": "IMAGE_REPOSITORY: Set the complete ECR repository URI",
+   "quote": "Set the complete ECR repository URI",
+   "source": "deployment/buildspecs/build-image.yml",
+   "cause": "The image project has no IMAGE_REPOSITORY environment variable, or it is empty.",
+   "fix": "Set IMAGE_REPOSITORY to the full ECR URI on both projects. Fix the value in the environment's app_deploy tfvars, apply app_deploy, then start the project again."
+  },
+  {
+   "id": "image-no-tag",
+   "where": "image project",
+   "stage": "pre_build",
+   "match": "IMAGE_TAG: Set the release tag",
+   "quote": "Set the release tag",
+   "source": "deployment/buildspecs/build-image.yml",
+   "cause": "The image project has no IMAGE_TAG environment variable, or it is empty.",
+   "fix": "Set the same IMAGE_TAG on both projects. Fix the value in the environment's app_deploy tfvars, apply app_deploy, then start the project again."
+  },
+  {
+   "id": "image-repository-no-path",
+   "where": "image project",
+   "stage": "pre_build",
+   "match": "Set a private ECR repository URI, including its repository path\\.",
+   "quote": "Set a private ECR repository URI, including its repository path.",
+   "source": "deployment/buildspecs/build-image.yml",
+   "cause": "IMAGE_REPOSITORY is a registry host with no repository name after the slash.",
+   "fix": "Append the repository name: <account>.dkr.ecr.<region>.amazonaws.com/<name>. Fix the value in the environment's app_deploy tfvars, apply app_deploy, then start the project again."
+  },
+  {
+   "id": "image-repository-not-ecr",
+   "where": "image project",
+   "stage": "pre_build",
+   "match": "IMAGE_REPOSITORY must target a private ECR registry\\.",
+   "quote": "IMAGE_REPOSITORY must target a private ECR registry.",
+   "source": "deployment/buildspecs/build-image.yml",
+   "cause": "The host part of IMAGE_REPOSITORY is not a private ECR registry host, so the recipe refuses to send a registry credential to it.",
+   "fix": "Use the ECR URI of the repository created for the application. Fix the value in the environment's app_deploy tfvars, apply app_deploy, then start the project again."
+  },
+  {
+   "id": "image-artifact-setting",
+   "where": "image project",
+   "stage": "pre_build",
+   "match": "Set [A-Z_]+ for artifact input\\.",
+   "quote": "for artifact input.",
+   "source": "deployment/buildspecs/build-image.yml",
+   "cause": "ARTIFACT_ASSET is set, which turns on CodeArtifact input, but the setting named in the message is missing.",
+   "fix": "Supply every artifact setting (ARTIFACT_DOMAIN, ARTIFACT_REPOSITORY, ARTIFACT_FORMAT, APP_PACKAGE, ARTIFACT_VERSION, ARTIFACT_OUTPUT), or remove ARTIFACT_ASSET if the Dockerfile needs no published artifact. Fix the value in the environment's app_deploy tfvars, apply app_deploy, then start the project again."
+  },
+  {
+   "id": "image-artifact-namespace",
+   "where": "image project",
+   "stage": "pre_build",
+   "match": "Set ARTIFACT_NAMESPACE for \\S+ input\\.",
+   "quote": "Set ARTIFACT_NAMESPACE for",
+   "source": "deployment/buildspecs/build-image.yml",
+   "cause": "ARTIFACT_FORMAT is maven, swift or generic, and those formats need ARTIFACT_NAMESPACE.",
+   "fix": "Add ARTIFACT_NAMESPACE to the image project. Fix the value in the environment's app_deploy tfvars, apply app_deploy, then start the project again."
+  },
+  {
+   "id": "release-no-cluster",
+   "where": "release project",
+   "stage": "pre_build",
+   "match": "EKS_CLUSTER_NAME: Set EKS_CLUSTER_NAME",
+   "quote": "Set EKS_CLUSTER_NAME",
+   "source": "deployment/buildspecs/deploy-helm.yml",
+   "cause": "The release project has no EKS_CLUSTER_NAME environment variable.",
+   "fix": "Add { name = \"EKS_CLUSTER_NAME\", value = \"AUTO\" } as in deployment/examples/build-project.tfvars.example. Fix the value in the environment's app_deploy tfvars, apply app_deploy, then start the project again."
+  },
+  {
+   "id": "release-no-region",
+   "where": "release project",
+   "stage": "pre_build",
+   "match": "CLUSTER_REGION: Set CLUSTER_REGION",
+   "quote": "Set CLUSTER_REGION",
+   "source": "deployment/buildspecs/deploy-helm.yml",
+   "cause": "The release project has no CLUSTER_REGION environment variable.",
+   "fix": "Add { name = \"CLUSTER_REGION\", value = \"AUTO\" }. Fix the value in the environment's app_deploy tfvars, apply app_deploy, then start the project again."
+  },
+  {
+   "id": "release-no-namespace",
+   "where": "release project",
+   "stage": "pre_build",
+   "match": "NAMESPACE: Set NAMESPACE",
+   "quote": "Set NAMESPACE",
+   "source": "deployment/buildspecs/deploy-helm.yml",
+   "cause": "The release project has no NAMESPACE environment variable.",
+   "fix": "Add { name = \"NAMESPACE\", value = \"AUTO\" }. Fix the value in the environment's app_deploy tfvars, apply app_deploy, then start the project again."
+  },
+  {
+   "id": "release-no-name",
+   "where": "release project",
+   "stage": "pre_build",
+   "match": "RELEASE_NAME: Set RELEASE_NAME",
+   "quote": "Set RELEASE_NAME",
+   "source": "deployment/buildspecs/deploy-helm.yml",
+   "cause": "The release project has no RELEASE_NAME environment variable.",
+   "fix": "Set RELEASE_NAME to the application's release name. Fix the value in the environment's app_deploy tfvars, apply app_deploy, then start the project again."
+  },
+  {
+   "id": "release-no-chart",
+   "where": "release project",
+   "stage": "pre_build",
+   "match": "HELM_CHART: Set an application chart path or OCI reference",
+   "quote": "Set an application chart path or OCI reference",
+   "source": "deployment/buildspecs/deploy-helm.yml",
+   "cause": "The release project has no HELM_CHART environment variable.",
+   "fix": "Set HELM_CHART to the chart path inside the application repository (charts/workload in the example) or an OCI reference. Fix the value in the environment's app_deploy tfvars, apply app_deploy, then start the project again."
+  },
+  {
+   "id": "release-no-repository",
+   "where": "release project",
+   "stage": "pre_build",
+   "match": "IMAGE_REPOSITORY: Set IMAGE_REPOSITORY",
+   "quote": "Set IMAGE_REPOSITORY",
+   "source": "deployment/buildspecs/deploy-helm.yml",
+   "cause": "The release project has no IMAGE_REPOSITORY environment variable.",
+   "fix": "Set the same IMAGE_REPOSITORY as the image project. Fix the value in the environment's app_deploy tfvars, apply app_deploy, then start the project again."
+  },
+  {
+   "id": "release-no-tag",
+   "where": "release project",
+   "stage": "pre_build",
+   "match": "IMAGE_TAG: Set IMAGE_TAG",
+   "quote": "Set IMAGE_TAG",
+   "source": "deployment/buildspecs/deploy-helm.yml",
+   "cause": "The release project has no IMAGE_TAG environment variable.",
+   "fix": "Set the same IMAGE_TAG as the image project. Fix the value in the environment's app_deploy tfvars, apply app_deploy, then start the project again."
+  },
+  {
+   "id": "chart-kind",
+   "where": "release project",
+   "stage": "build (helm)",
+   "match": "kind must be Deployment or StatefulSet",
+   "quote": "kind must be Deployment or StatefulSet",
+   "source": "deployment/charts/workload/templates/deployment.yaml",
+   "cause": "deploy.values.yaml sets kind to something else.",
+   "fix": "Set kind to Deployment or StatefulSet in the application repository, commit, and pin a new release."
+  },
+  {
+   "id": "chart-claims-need-statefulset",
+   "where": "release project",
+   "stage": "build (helm)",
+   "match": "volumeClaimTemplates requires kind: StatefulSet",
+   "quote": "volumeClaimTemplates requires kind: StatefulSet",
+   "source": "deployment/charts/workload/templates/deployment.yaml",
+   "cause": "deploy.values.yaml supplies volumeClaimTemplates while kind is Deployment.",
+   "fix": "Set kind: StatefulSet, or remove volumeClaimTemplates and mount an existing claim through volumes."
+  },
+  {
+   "id": "chart-image-repository",
+   "where": "local render",
+   "stage": "helm template",
+   "match": "image\\.repository is required",
+   "quote": "image.repository is required",
+   "source": "deployment/charts/workload/templates/deployment.yaml",
+   "cause": "The chart was rendered without image.repository. The release recipe always passes it, so this appears in local renders.",
+   "fix": "Pass --set-literal image.repository=<repository> when rendering locally."
+  },
+  {
+   "id": "chart-image-tag",
+   "where": "local render",
+   "stage": "helm template",
+   "match": "image\\.tag is required",
+   "quote": "image.tag is required",
+   "source": "deployment/charts/workload/templates/deployment.yaml",
+   "cause": "The chart was rendered without image.tag.",
+   "fix": "Pass --set-literal image.tag=<tag> when rendering locally."
+  },
+  {
+   "id": "chart-ingress-needs-service",
+   "where": "release project",
+   "stage": "build (helm)",
+   "match": "ingress requires service\\.enabled",
+   "quote": "ingress requires service.enabled",
+   "source": "deployment/charts/workload/templates/ingress.yaml",
+   "cause": "ingress.enabled is true while service.enabled is false.",
+   "fix": "Enable the Service, or disable ingress."
+  },
+  {
+   "id": "chart-ingress-hosts",
+   "where": "release project",
+   "stage": "build (helm)",
+   "match": "ingress\\.hosts must be supplied",
+   "quote": "ingress.hosts must be supplied",
+   "source": "deployment/charts/workload/templates/ingress.yaml",
+   "cause": "ingress.enabled is true and ingress.hosts is empty.",
+   "fix": "List the host names under ingress.hosts."
+  },
+  {
+   "id": "chart-migration-image",
+   "where": "release project",
+   "stage": "build (helm)",
+   "match": "migration\\.image is required when migrations are enabled",
+   "quote": "migration.image is required when migrations are enabled",
+   "source": "deployment/charts/workload/templates/migration.yaml",
+   "cause": "migration.enabled is true and migration.image is empty.",
+   "fix": "Set migration.image, or disable migrations."
+  },
+  {
+   "id": "script-production-terminal",
+   "where": "deploy_environment.sh",
+   "stage": "before anything runs",
+   "match": "Production changes require an operator at a terminal\\.",
+   "quote": "Production changes require an operator at a terminal. Run this command yourself in an interactive shell.",
+   "source": "aws/terraform/deploy_environment.sh",
+   "cause": "The cluster class is prod, the command has --execute or --start-codebuilds, and standard input is not a terminal. The script exits with status 2 by design.",
+   "fix": "Stop. Give the operator the exact command to run in their own interactive shell. Do not pipe input or emulate a terminal."
+  },
+  {
+   "id": "script-state-unreadable",
+   "where": "deploy_environment.sh",
+   "stage": "--start-codebuilds",
+   "match": "Unable to read CodeBuild projects from the selected environment state\\.",
+   "quote": "Unable to read CodeBuild projects from the selected environment state.",
+   "source": "aws/terraform/deploy_environment.sh",
+   "cause": "terraform output -json codebuild_project_arns failed for environments/app_deploy with that environment's backend file: app_deploy has not been applied for this environment and region, or the backend file points at another state.",
+   "fix": "Apply app_deploy for the environment first, and check the bucket and key in its -backend.hcl file."
+  },
+  {
+   "id": "script-no-projects",
+   "where": "deploy_environment.sh",
+   "stage": "--start-codebuilds",
+   "match": "No CodeBuild projects are managed by the selected environment state\\.",
+   "quote": "No CodeBuild projects are managed by the selected environment state.",
+   "source": "aws/terraform/deploy_environment.sh",
+   "cause": "The applied state has an empty project map: codebuild_projects is still {} in the applied tfvars.",
+   "fix": "Replace codebuild_projects = {} with the paired projects, apply app_deploy, then start the image project."
+  },
+  {
+   "id": "script-wrong-account-or-region",
+   "where": "deploy_environment.sh",
+   "stage": "--start-codebuilds",
+   "match": "Project state does not match the selected region and current AWS account",
+   "quote": "Project state does not match the selected region and current AWS account",
+   "source": "aws/terraform/deploy_environment.sh",
+   "cause": "The project ARNs in the state name another region or account than --region and the current AWS identity.",
+   "fix": "Select the AWS profile of the account that owns the environment and pass the environment's own --region."
+  },
+  {
+   "id": "script-bad-arn",
+   "where": "deploy_environment.sh",
+   "stage": "--start-codebuilds",
+   "match": "Invalid CodeBuild project ARN|Expected a map of CodeBuild project ARNs",
+   "quote": "Invalid CodeBuild project ARN",
+   "source": "aws/terraform/deploy_environment.sh",
+   "cause": "The codebuild_project_arns output of the state is not a map of project ARNs.",
+   "fix": "Apply app_deploy again from this checkout so the output is rewritten. If the message stays, report it to the platform maintainer; do not edit state."
+  },
+  {
+   "id": "script-start-failed",
+   "where": "deploy_environment.sh",
+   "stage": "--start-codebuilds",
+   "match": "Failed to start build for \\S+",
+   "quote": "Failed to start build for",
+   "source": "aws/terraform/deploy_environment.sh",
+   "cause": "aws codebuild start-build failed for that project. The script discards the AWS error text.",
+   "fix": "The operator checks that their identity may start that project and that the project still exists, then selects it again."
+  },
+  {
+   "id": "script-bad-combination",
+   "where": "deploy_environment.sh",
+   "stage": "before anything runs",
+   "match": "--start-codebuilds cannot be combined with --dry-run or --destroy\\.",
+   "quote": "--start-codebuilds cannot be combined with --dry-run or --destroy.",
+   "source": "aws/terraform/deploy_environment.sh",
+   "cause": "--start-codebuilds was passed together with --dry-run or --destroy.",
+   "fix": "Run --start-codebuilds on its own."
+  },
+  {
+   "id": "script-unconfigured-target",
+   "where": "deploy_environment.sh",
+   "stage": "preview or apply",
+   "match": "Unconfigured target: \\S+",
+   "quote": "Unconfigured target:",
+   "source": "aws/terraform/deploy_environment.sh",
+   "cause": "The component has no config/<class>/<environment>/<region>/ directory for the selected target.",
+   "fix": "Copy that target's .example pair, fill it in, and run the script again."
+  }
+ ]
+}
