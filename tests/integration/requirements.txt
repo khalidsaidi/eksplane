@@ -1,7 +1,7 @@
-boto3==1.44.23
-python-hcl2==8.2.0
+boto3==1.45.7
+python-hcl2==8.3.0
 PyYAML==6.0.5
 requests==2.34.2
 cryptography==51.0.1
 jsonschema==4.26.0
-playwright==1.66.0
+playwright==1.66.1

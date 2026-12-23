@@ -30,6 +30,7 @@ jobs:
         run: |
           pip install uv
           root="$PWD/plugins/eksplane-local"
+          uv lock --check --project "$root"
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
             | uv run --project "$root" --frozen --isolated --no-dev --no-build --no-config "$root/server.py" \
             | grep -q '"serverInfo"'
