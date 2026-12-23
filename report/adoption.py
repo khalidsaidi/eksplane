@@ -235,6 +235,15 @@ def organization(builder):
         builder.insights.append(f"Our Claude organization · {data[end]['status']}. Marketplace counts are separate.")
 
 
+def client_family(client):
+    name = client.lower()
+    if name.startswith("claude"):
+        return "Claude"
+    if name.startswith(("openai", "codex", "chatgpt")):
+        return "OpenAI"
+    return "Other"
+
+
 def channel_activity(builder, logs, ph):
     """Show what reached the hosted service, even if a client only discovered tools."""
     prior, end = builder.days[-2:]
@@ -249,7 +258,7 @@ def channel_activity(builder, logs, ph):
                     continue
                 channel = row["channel"]
                 if channel == "unknown":
-                    channel = "Claude · source unknown" if row["client"].lower().startswith("claude") else "Other · source unknown"
+                    channel = f"{client_family(row['client'])} · source unknown"
                 events[day, channel, method] += row["n"]
 
     channels = {channel for _, channel, _ in events}
@@ -302,9 +311,7 @@ def usage(builder):
     daily = Counter()
     for record in chosen["calls"]:
         if record["class"] == "assistant":
-            name = record["client"].lower()
-            group = "Claude" if name.startswith("claude") else "OpenAI" if name.startswith(("openai", "codex", "chatgpt")) else "Other"
-            daily[record["day"], group] += record["calls"]
+            daily[record["day"], client_family(record["client"])] += record["calls"]
     for d in reversed(builder.days[1:]):
         if d >= FIRST_FULL_DAY:
             builder.daily.append([d, *(str(daily[d, group]) for group in ("Claude", "OpenAI", "Other")),

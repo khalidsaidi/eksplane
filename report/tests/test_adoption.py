@@ -91,6 +91,7 @@ class Adoption(unittest.TestCase):
             record("2026-12-15","claude-plugin","tools/list"),
             record("2026-12-15","claude-plugin","tools/call","internal"),
             record("2026-12-15","unknown","tools/call"),
+            dict(record("2026-12-15","unknown","tools/call"), client="openai-mcp"),
             record("2026-12-14","unknown","tools/list")])
         hog = adoption.summarize([record("2026-12-14","unknown","tools/list") for _ in range(4)]
                                  + [record("2026-12-15","claude-plugin","tools/list")])
@@ -99,6 +100,8 @@ class Adoption(unittest.TestCase):
         m = rules.build(day, sources)
         self.assertIn(["Claude plugin","2026-12-15","1","1","0"], m["channels"])
         self.assertIn(["Claude · source unknown","2026-12-15","0","0","1"], m["channels"])
+        self.assertIn(["OpenAI · source unknown","2026-12-15","0","0","1"], m["channels"])
+        self.assertEqual(m["daily"][0][1:4], ["1","1","0"])
         self.assertIn(["Claude · source unknown","2026-12-14","0","4","0"], m["channels"])
         self.assertEqual(m["daily"][0][-2:], ["—","—"])
 
