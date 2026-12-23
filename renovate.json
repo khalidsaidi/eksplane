@@ -90,6 +90,13 @@
       "groupName": "Lab Kubernetes version"
     },
     {
+      "description": "MCP 2.4 requires Python 3.11. Keep the local plugin's Python 3.10 dependency on 2.3.",
+      "matchFileNames": ["plugins/eksplane-local/pyproject.toml"],
+      "matchPackageNames": ["mcp"],
+      "matchCurrentValue": "/^>=2\\.3,<2\\.4$/",
+      "allowedVersions": "<2.4"
+    },
+    {
       "description": "AWS Emulator publishes several releases a day; take one a week",
       "matchDepNames": [
         "aws/aws-emulator"
