@@ -350,6 +350,61 @@ def _gh(http, path, **params):
     return http.get(f"https://api.github.com{path}", headers=headers, params=params).json()
 
 
+def _pull_checks(http):
+    """Include both Actions checks and commit statuses such as renovate/artifacts."""
+    token = os.environ.get("GITHUB_TOKEN_PUBLIC_READ") or os.environ.get("GH_READ_TOKEN")
+    if not token:
+        return {}
+    query = """
+    query($owner:String!, $repo:String!) {
+      repository(owner:$owner, name:$repo) {
+        pullRequests(states:OPEN, first:100, orderBy:{field:CREATED_AT,direction:DESC}) {
+          nodes { headRefOid mergeable commits(last:1) { nodes { commit {
+            statusCheckRollup { state contexts(first:25) { nodes {
+              ... on CheckRun { name conclusion }
+              ... on StatusContext { context state }
+            } } }
+          } } } }
+        }
+      }
+    }"""
+    owner, repo = config.REPO.split("/")
+    result = http.post("https://api.github.com/graphql", headers={"authorization": f"Bearer {token}"},
+                       json={"query": query, "variables": {"owner": owner, "repo": repo}}).json()
+    if result.get("errors"):
+        return {}
+    checks = {}
+    for pr in result["data"]["repository"]["pullRequests"]["nodes"]:
+        commits = pr["commits"]["nodes"]
+        rollup = (commits[-1]["commit"]["statusCheckRollup"] if commits else None) or {}
+        failures = [c.get("name") or c["context"] for c in rollup.get("contexts", {}).get("nodes", [])
+                    if (c.get("conclusion") or c.get("state")) in {"FAILURE", "ERROR", "TIMED_OUT", "ACTION_REQUIRED"}]
+        checks[pr["headRefOid"]] = {"checks": rollup.get("state"), "failed": failures,
+                                   "conflict": pr["mergeable"] == "CONFLICTING"}
+    return checks
+
+
+def _open_prs(http, repo):
+    pulls = _gh(http, f"{repo}/pulls", state="open", per_page=100)
+    checks = {}
+    if any(p["user"]["login"] == "renovate[bot]" for p in pulls):
+        try:
+            checks = _pull_checks(http)
+        except Exception:
+            # A missing check read must not discard traffic or security data.
+            pass
+    rows = []
+    for p in pulls:
+        row = {"number": p["number"], "title": p["title"][:90], "author": p["user"]["login"], "url": p["html_url"]}
+        if row["author"] == "renovate[bot]":
+            row.update(checks.get(p["head"]["sha"], {}))
+            mode = re.search(r"^🚦 \*\*Automerge\*\*: (Enabled|Disabled)\b", p.get("body") or "", re.M)
+            row["automerge"] = mode.group(1) == "Enabled" if mode else None
+            row["draft"] = p["draft"]
+        rows.append(row)
+    return rows
+
+
 def github(http, day):
     repo = f"/repos/{config.REPO}"
     info = _gh(http, repo)
@@ -371,9 +426,7 @@ def github(http, day):
     runs = _gh(http, f"{repo}/actions/runs", branch="main", per_page=5, event="push").get("workflow_runs", [])
     done = [r for r in runs if r["status"] == "completed"]
     out["ci"] = {"conclusion": done[0]["conclusion"], "url": done[0]["html_url"]} if done else None
-    pulls = _gh(http, f"{repo}/pulls", state="open", per_page=50)
-    out["open_prs"] = [{"number": p["number"], "title": p["title"][:90], "author": p["user"]["login"],
-                        "url": p["html_url"]} for p in pulls]
+    out["open_prs"] = _open_prs(http, repo)
     if pat:
         try:
             out["dependabot_alerts"] = len(_gh(http, f"{repo}/dependabot/alerts", state="open", per_page=100))

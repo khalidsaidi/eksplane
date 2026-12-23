@@ -29,7 +29,7 @@
   "views": {"2026-12-05": [42, 26], "2026-12-06": [12, 5], "2026-12-07": [20, 7]},
   "clones": {"2026-12-07": [30, 20]}, "referrers": [],
   "ci": {"conclusion": "success", "url": "https://github.com/khalidsaidi/eksplane/actions/runs/1"},
-  "open_prs": [{"number": 31, "title": "Update terraform aws to v6", "author": "renovate[bot]", "url": "https://github.com/khalidsaidi/eksplane/pull/31"}],
+  "open_prs": [{"number": 31, "title": "Update terraform aws to v6", "author": "renovate[bot]", "checks": "SUCCESS", "automerge": false, "url": "https://github.com/khalidsaidi/eksplane/pull/31"}],
   "dependabot_alerts": 0, "secret_alerts": 0, "latest_release": "0.3.0", "mentions": 1}},
  "registry": {"ok": true, "as_of": "2026-12-08T13:31:06+00:00", "error": null, "data": {"listed": true, "version": "0.3.0", "status": "active"}},
  "server": {"ok": true, "as_of": "2026-12-08T13:31:06+00:00", "error": null, "data": {"version": "0.3.0", "get_mcp_status": 405, "get_mcp_seconds": 0.08}},

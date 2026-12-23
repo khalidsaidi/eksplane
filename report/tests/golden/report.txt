@@ -26,13 +26,13 @@ ACTIONS
    30 min · Claude, reply go
    Claude: go → https://github.com/khalidsaidi/eksplane/issues/new?labels=claude-go&title=claude-go%3A%20source-eks&body=Action%20source-eks%20from%20the%202026-12-07%20report.%0A%0AEvidence%3A%20HTTPStatusError%3A%20503%20Service%20Unavailable%0A%0ADo%3A%20Check%20the%20eks%20credentials%20or%20API.
 
-2. [WATCH] 1 dependency update PR waiting
-   Evidence: #31 Update terraform aws to v6
-   Why: Pins drift further behind upstream each week.
-   Do: Review and merge the green ones; test the major bumps.
+2. [WATCH] Dependency PRs · 1 for review
+   Evidence: Passing · #31 terraform aws to v6
+   Why: Passing checks on main cover the installed versions.
+   Do: Review the passing updates without confirmed auto-merge.
    https://github.com/khalidsaidi/eksplane/pulls?q=is%3Apr+is%3Aopen+author%3Aapp%2Frenovate
    1 h · Claude, reply go
-   Claude: go → https://github.com/khalidsaidi/eksplane/issues/new?labels=claude-go&title=claude-go%3A%20renovate&body=Action%20renovate%20from%20the%202026-12-07%20report.%0A%0AEvidence%3A%20%2331%20Update%20terraform%20aws%20to%20v6%0A%0ADo%3A%20Review%20and%20merge%20the%20green%20ones%3B%20test%20the%20major%20bumps.
+   Claude: go → https://github.com/khalidsaidi/eksplane/issues/new?labels=claude-go&title=claude-go%3A%20renovate&body=Action%20renovate%20from%20the%202026-12-07%20report.%0A%0AEvidence%3A%20Passing%20%C2%B7%20%2331%20terraform%20aws%20to%20v6%0A%0ADo%3A%20Review%20the%20passing%20updates%20without%20confirmed%20auto-merge.
 
 3. [WATCH] Registry signing key has no backup
    Evidence: Secret mcp-registry-signing-key not found in eksplane-prod-fb7c7f.
@@ -45,7 +45,7 @@ ACTIONS
 FINDINGS AND GAPS
   - Only PostHog available. Cross-provider reconciliation unavailable.
 
-OK · All clear: CI green, 0 security alerts, server 0.3.0 = latest release, MCP Registry 0.3.0 active, uptime 100% (140 ms), spend ~$0.05/day, 0 new errors (0 unresolved), TLS 85 d, domain 360 d
+OK · All clear: main CI green, 0 security alerts, server 0.3.0 = latest release, MCP Registry 0.3.0 active, uptime 100% (140 ms), spend ~$0.05/day, 0 new errors (0 unresolved), TLS 85 d, domain 360 d
 
 SOURCES
   posthog: read 13:31 UTC

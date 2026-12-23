@@ -76,7 +76,7 @@ class Builder:
                      "A broken main blocks every fix and release.", "Fix the failing step on main.", ci["url"],
                      "1 h", "Claude", "blocks", "today", "ci-main")
         elif ci:
-            self.clear.append("CI green")
+            self.clear.append("main CI green")
         if gh.get("security_skipped"):
             pass
         elif gh.get("security_error"):
@@ -98,19 +98,58 @@ class Builder:
                          "dependabot")
             if not gh.get("secret_alerts") and not gh.get("dependabot_alerts"):
                 self.clear.append("0 security alerts")
-        renovate = [p for p in gh.get("open_prs", []) if "renovate" in p["author"]]
+        renovate = [p for p in gh.get("open_prs", []) if p["author"] == "renovate[bot]"]
         if renovate:
-            self.act("Watch", f"{plural(len(renovate), 'dependency update PR')} waiting",
-                     "; ".join(f"#{p['number']} {p['title']}" for p in renovate[:4]),
-                     "Pins drift further behind upstream each week.",
-                     "Review and merge the green ones; test the major bumps.",
-                     f"https://github.com/{config.REPO}/pulls?q=is%3Apr+is%3Aopen+author%3Aapp%2Frenovate",
-                     "1 h", "Claude", "hygiene", "week", "renovate")
+            self.dependencies(renovate)
         prev_prs = {p["number"] for p in prev.get("open_prs", [])} if prev else set()
         new = [p for p in renovate if p["number"] not in prev_prs] if prev else []
         if new:
             self.chips.append(plural(len(new), "new dependency PR"))
         self.latest_release = gh.get("latest_release")
+
+    def dependencies(self, pulls):
+        blocked, review, unknown = [], [], []
+        automatic = pending = 0
+        for p in pulls:
+            name = f"#{p['number']} {p['title'].removeprefix('Update dependency ').removeprefix('Update ')}"
+            state = p.get("checks")
+            if p.get("conflict"):
+                blocked.append(f"{name} (merge conflict)")
+            elif state in ("FAILURE", "ERROR"):
+                blocked.append(f"{name} ({', '.join(p.get('failed', [])) or 'checks failed'})")
+            elif state in ("PENDING", "EXPECTED") or p.get("draft"):
+                pending += 1
+            elif state != "SUCCESS":
+                unknown.append(f"#{p['number']}")
+            elif p.get("automerge") is True:
+                automatic += 1
+            else:
+                review.append(name if p.get("automerge") is False else f"{name} (auto-merge unknown)")
+
+        groups = [(len(blocked), "blocked"), (len(review), "for review"), (automatic, "passing with auto-merge enabled"),
+                  (pending, "pending"), (len(unknown), "with checks unavailable")]
+        summary = ", ".join(f"{n} {label}" for n, label in groups if n)
+        if not (blocked or review or unknown):
+            self.insights.append(f"Dependency PRs · {summary}.")
+            return
+        evidence = []
+        if blocked:
+            evidence.append("Blocked · " + " · ".join(blocked))
+        if review:
+            evidence.append("Passing · " + " · ".join(review))
+        if unknown:
+            evidence.append("Checks unavailable for " + ", ".join(unknown))
+        steps = []
+        if blocked:
+            steps.append("Check failed jobs and resolve conflicts before retrying.")
+        if unknown:
+            steps.append("Verify missing check results on GitHub.")
+        if review:
+            steps.append("Review the passing updates without confirmed auto-merge.")
+        self.act("Watch", f"Dependency PRs · {summary}", ". ".join(evidence),
+                 "Passing checks on main cover the installed versions.", " ".join(steps),
+                 f"https://github.com/{config.REPO}/pulls?q=is%3Apr+is%3Aopen+author%3Aapp%2Frenovate",
+                 "1 h", "Claude", "hygiene", "week", "renovate")
 
     def server(self):
         s, reg = self.data("server"), self.data("registry")

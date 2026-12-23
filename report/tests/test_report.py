@@ -131,6 +131,32 @@ class Report(unittest.TestCase):
         self.assertIn("1 new star on GitHub (1 total).", model["wins"])
         self.assertIn("1 new dependency PR", model["chips"])
 
+    def test_renovate_reports_commit_status_failures_and_skips_automatic_work(self):
+        http = mock.Mock()
+        pr = {"title": "Update example", "user": {"login": "renovate[bot]"}, "draft": False,
+              "html_url": "https://example.org", "body": "🚦 **Automerge**: Enabled."}
+        http.get.return_value.json.return_value = [dict(pr, number=i, head={"sha": str(i)}) for i in (1, 2, 3)]
+        def result(sha, state, contexts):
+            rollup = {"state": state, "contexts": {"nodes": contexts}}
+            return {"headRefOid": sha, "mergeable": "MERGEABLE",
+                    "commits": {"nodes": [{"commit": {"statusCheckRollup": rollup}}]}}
+        passed = {"name": "test", "conclusion": "SUCCESS"}
+        failed = {"context": "renovate/artifacts", "state": "FAILURE"}
+        nodes = [result("1", "SUCCESS", [passed]), result("2", "FAILURE", [passed, failed]),
+                 result("old-sha", "SUCCESS", [passed])]
+        http.post.return_value.json.return_value = {"data": {"repository": {"pullRequests": {"nodes": nodes}}}}
+        with mock.patch.dict("os.environ", {"GITHUB_TOKEN_PUBLIC_READ": "test"}):
+            pulls = collectors._open_prs(http, "/repos/example/project")
+        builder = rules.Builder(DAY, {})
+        builder.dependencies(pulls[:1])
+        self.assertFalse(builder.actions)
+        builder.dependencies(pulls)
+        action, = builder.actions
+        self.assertIn("1 blocked", action["title"])
+        self.assertIn("1 passing with auto-merge enabled", action["title"])
+        self.assertIn("#2 example (renovate/artifacts)", action["evidence"])
+        self.assertIn("Checks unavailable for #3", action["evidence"])
+
 
 if __name__ == "__main__":
     unittest.main()
