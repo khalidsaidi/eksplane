@@ -327,7 +327,8 @@ class Scripts(unittest.TestCase):
             quoted = subprocess.run([HELM, "template", "--namespace=dev", f"--values={values}", *flags, "--", "shop",
                                      str(chart)], capture_output=True, text=True)
             self.assertNotEqual(quoted.returncode, 0)
-            self.assertIn("service.enabled", quoted.stderr)
+            # Helm reports the schema path in dotted or JSON Pointer notation.
+            self.assertRegex(quoted.stderr, r"service(?:\.|/)enabled\b")
             unfilled = subprocess.run([HELM, "lint", str(chart),
                                        f"--values={PLUGIN / 'skills/prepare-app-for-eksplane/assets/deploy.values.yaml'}",
                                        *flags], capture_output=True, text=True)
