@@ -5,7 +5,7 @@ description = "Dependencies for the Eksplane MCP server bundled with the eksplan
 requires-python = ">=3.10"
 dependencies = [
     "jsonschema==4.26.0",
-    "mcp>=2.3,<2.4; python_version < '3.11'",
+    "mcp>=2.4,<2.5; python_version < '3.11'",
     "mcp==2.4.1; python_version >= '3.11'",
     "python-hcl2==8.3.0",
     "pyyaml==6.0.5",
