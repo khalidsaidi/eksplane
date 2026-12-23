@@ -20,7 +20,7 @@ ARG KUBECTL_VERSION=1.38.0
 # renovate: datasource=github-tags depName=aws/aws-cli
 ARG AWSCLI_VERSION=2.44.7
 # renovate: datasource=github-releases depName=aws/aws-emulator extractVersion=^v(?<version>.+)$
-ARG EMULATOR_VERSION=1.0.1367
+ARG EMULATOR_VERSION=1.0.1371
 # renovate: datasource=github-releases depName=astral-sh/uv
 ARG UV_VERSION=0.14.0
 
