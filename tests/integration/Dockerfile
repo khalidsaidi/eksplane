@@ -16,7 +16,7 @@ ARG HELM_VERSION=4.3.3
 # renovate: datasource=github-releases depName=kubernetes-sigs/kind extractVersion=^v(?<version>.+)$
 ARG KIND_VERSION=0.33.0
 # renovate: datasource=github-releases depName=kubernetes/kubernetes extractVersion=^v(?<version>.+)$
-ARG KUBECTL_VERSION=1.37.4
+ARG KUBECTL_VERSION=1.38.0
 # renovate: datasource=github-tags depName=aws/aws-cli
 ARG AWSCLI_VERSION=2.44.1
 # renovate: datasource=github-releases depName=aws/aws-emulator extractVersion=^v(?<version>.+)$
