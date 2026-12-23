@@ -20,15 +20,17 @@ def yesterday():
     return dt.datetime.now(ZoneInfo(config.TIMEZONE)).date() - dt.timedelta(days=1)
 
 
-def send(model, html_body, text_body, post=None):
+def send(model, html_body, text_body, post=None, *, idempotency_key=None):
     payload = {"from": config.SENDER, "to": [config.RECIPIENT], "subject": model["subject"], "html": html_body,
                "text": text_body, "headers": {"X-Entity-Ref-ID": f"eksplane-report-{model['date']}"}}
     if post:
         return post(payload)
     import httpx
 
-    r = httpx.post("https://api.resend.com/emails", json=payload, timeout=30,
-                   headers={"authorization": f"Bearer {os.environ['RESEND_API_KEY']}"})
+    headers = {"authorization": f"Bearer {os.environ['RESEND_API_KEY']}"}
+    if idempotency_key:
+        headers["Idempotency-Key"] = idempotency_key
+    r = httpx.post("https://api.resend.com/emails", json=payload, timeout=30, headers=headers)
     r.raise_for_status()
     return r.json().get("id")
 

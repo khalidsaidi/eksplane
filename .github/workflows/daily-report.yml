@@ -1,0 +1,76 @@
+name: Daily report
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Render and check the report without sending or saving it
+        type: boolean
+        default: true
+      date:
+        description: Completed report date (YYYY-MM-DD), defaults to yesterday
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+
+concurrency:
+  group: daily-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    if: github.repository == 'khalidsaidi/eksplane' && github.ref == 'refs/heads/main'
+    environment: daily-report
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+      REPORT_ARCHIVE: ${{ github.workspace }}/private-data
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: khalidsaidi/eksplane-reports
+          ref: main
+          path: private-data
+          ssh-key: ${{ secrets.REPORT_DATA_SSH_KEY }}
+          show-progress: false
+      - name: Check delivery receipt
+        id: due
+        env:
+          REPORT_DATE: ${{ inputs.date }}
+        run: python3 -m report.scheduled check
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        if: steps.due.outputs.date != ''
+        with:
+          python-version: "3.12"
+      - if: steps.due.outputs.date != ''
+        run: python -m pip install --quiet httpx google-auth requests
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        if: steps.due.outputs.date != ''
+        with:
+          workload_identity_provider: projects/217897462593/locations/global/workloadIdentityPools/github/providers/eksplane-repo
+          service_account: eksplane-digest@eksplane-prod-fb7c7f.iam.gserviceaccount.com
+      - name: Process private report
+        if: steps.due.outputs.date != ''
+        env:
+          SELECTED_DAY: ${{ steps.due.outputs.date }}
+          GITHUB_TOKEN_PUBLIC_READ: ${{ github.token }}
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          SENTRY_TOKEN: ${{ secrets.SENTRY_TOKEN }}
+          SENTRY_ORG: eksplane
+          GH_READ_TOKEN: ${{ secrets.GH_READ_TOKEN }}
+          ANTHROPIC_ANALYTICS_KEY: ${{ secrets.ANTHROPIC_ANALYTICS_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          REPORT_FROM: Eksplane Reports <onboarding@resend.dev>
+        run: |
+          umask 077
+          if ! python -m report.scheduled deliver >"$RUNNER_TEMP/digest.log" 2>&1; then
+            echo "::error::Report processing failed. Check the private delivery state."
+            exit 1
+          fi
