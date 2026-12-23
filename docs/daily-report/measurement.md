@@ -1,9 +1,27 @@
 # Adoption measurements
 
 The daily report compares the last completed day with the previous day using
-Cloud Logging, PostHog, GitHub traffic and Search Console. It runs in the private
-`khalidsaidi/eksplane-reports` workflow. Use **Run workflow** with **dry run**
-selected to inspect the report artifact without delivering an issue.
+Cloud Logging, PostHog, GitHub traffic and Search Console. The [Daily report workflow](../../.github/workflows/daily-report.yml)
+runs on the public repository's main branch. Resend sends one private email
+to the owner. A separate private repository stores snapshots, pending messages,
+delivery receipts and optional publisher exports. Credentials come from the
+main-only `daily-report` environment and Google Workload Identity Federation.
+
+Checks start at 08:17 UTC and repeat throughout the day to cover missed runs.
+Each check considers the two most recent days completed in both Edmonton and
+Vancouver, newest first. A saved receipt skips that date. A retry uses the same
+email and provider key for up to 24 hours. After that the operator must check
+the provider's delivery history before retrying the affected date.
+
+In **Actions → Daily report → Run workflow**, leave **dry_run** selected to
+check collection and rendering without sending or saving anything. No public
+artifacts contain report data. For a private local preview, use a temporary
+directory and configure the desired source credentials in your shell.
+
+```sh
+work=$(mktemp -d)
+REPORT_QUOTA_PROJECT=eksplane-prod-fb7c7f python -m report --dry-run --data "$work" --out "$work/out"
+```
 
 ## Which figures answer which questions?
 
@@ -76,7 +94,7 @@ evaluation by a prospective user. The report preserves the flagged count separat
 
 For a controlled check, run `python hosting/check_adoption.py` with the server's
 HTTP dependencies installed. This sends tagged initialize, tools/list and
-tools/call requests to each distributed hosted URL. Inspect the private dry-run snapshot. The `marked` rows
+tools/call requests to each distributed hosted URL. Inspect the local dry-run snapshot. The `marked` rows
 should increase and the assistant counts should exclude the checks. Test the
 website at `/?purpose=test` and check the opt-in and default local paths
-separately. The private workflow's artifact includes HTML, text, Markdown and JSON.
+separately. Local output includes HTML, text, Markdown and JSON.

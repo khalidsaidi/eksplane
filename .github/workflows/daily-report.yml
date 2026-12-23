@@ -1,5 +1,9 @@
 name: Daily report
 on:
+  schedule:
+    # Start after the reporting day closes. Later checks cover delayed or missed runs.
+    - cron: "17 8,10,12,14,17,21 * * *"
+    - cron: "37 1,5 * * *"
   workflow_dispatch:
     inputs:
       dry_run:

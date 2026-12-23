@@ -34,7 +34,7 @@ Tool use: `hosting/usage.sh [days]` counts connections and tool calls by day, to
 - **Errors:** Sentry org `eksplane`, project `eksplane-mcp` (DSN in the `SENTRY_DSN` env var). **Usage:** PostHog project 795804 (`POSTHOG_TOKEN` env var, public). Both are no-ops when unset. Keep both env vars on every `gcloud run deploy` (they persist across `--source` deploys).
 - **Uptime:** Cloud Monitoring checks "eksplane mcp tool call" and "eksplane health"; alert policy "eksplane.xyz down" emails the owner.
 - **Budget:** 14 CAD/month on the billing account, scoped to this project.
-- **Daily report:** code in `report/`; it runs from the private repo `khalidsaidi/eksplane-reports` (workflow `daily-report`, 13:30 UTC), which opens a daily issue that GitHub emails to the owner. Dry run locally: `python -m report --dry-run --data /tmp/rd` (with `REPORT_QUOTA_PROJECT=eksplane-prod-fb7c7f` when using your own gcloud credentials).
+- The [daily report](../docs/daily-report/measurement.md) runs on GitHub Actions in this repository. Resend emails the owner directly. Snapshots, publisher exports and delivery receipts stay in a separate private archive.
 
 ## Measuring adoption
 

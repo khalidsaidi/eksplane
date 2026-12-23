@@ -40,7 +40,7 @@ What runs today, and where it differs from the plan below. Each difference is th
 | Uptime | Cloud Monitoring checks "eksplane mcp tool call" (POST `release_info`, matcher `"isError":false`) and "eksplane health", 5 min, 3 regions; policy "eksplane.xyz down" emails the owner | the matcher is `"isError":false`, because the tool's JSON is escaped inside the MCP response |
 | Search Console | Domain property eksplane.xyz verified by TXT at GoDaddy; sitemap submitted; digest service account has Restricted access | none |
 | Digest identity | Service account `eksplane-digest@` (Monitoring Viewer, Logging Viewer, Secret Manager Viewer) through Workload Identity Federation pool `github`, limited to `khalidsaidi/eksplane` and `khalidsaidi/eksplane-reports` on `main` | adds Logging Viewer (below) |
-| **Delivery** | Workflow `daily-report` in the **private** repo [khalidsaidi/eksplane-reports](https://github.com/khalidsaidi/eksplane-reports) opens one issue per day, titled with the verdict and @mentioning the owner; GitHub emails it (sent by github.com, so SPF, DKIM and DMARC pass). Snapshots are committed to that repo | Resend's free plan on the owner's existing Resend team is at its domain limit, and a second team is a paid feature, so there is no `report@send.eksplane.xyz` sender and no Resend DNS records. The report is private because it carries security-alert counts. The Resend path stays in the code and is used if `RESEND_API_KEY` is set |
+| **Delivery** | [Daily report](../../.github/workflows/daily-report.yml) on the public main branch sends the owner a direct email through Resend | Snapshots and receipts stay in a private archive. See [Adoption measurements](measurement.md) for the operating procedure. |
 | Usage numbers | Read from the server's own `mcp_usage` log lines through Cloud Logging, with no key | PostHog becomes optional: with `POSTHOG_API_KEY` set in eksplane-reports, the report adds site visitors, install clicks, outcomes and stuck points |
 | Optional keys | `POSTHOG_API_KEY`, `SENTRY_TOKEN` (internal integration "eksplane-report", read-only, eksplane org only), `GH_READ_TOKEN` (fine-grained, read-only, this repo only) | a missing key shows as "not configured" in the footer, not as a daily Watch action. GitHub and Sentry already email security alerts and new errors directly |
 | Reply go | "Claude: go" links open a `claude-go` issue in this repo. A Claude cloud scheduled task, "eksplane claude-go handler" (https://claude.ai/code/routines/trig_01QUT8zfaZGVKhnXjhM8VAtJ), starts at once on `issues.opened` by `khalidsaidi` with that label, and also runs daily at 14:00 UTC. It opens a PR and comments; it never merges, deploys or touches DNS, IAM, billing, secrets, email, registries or keys | a Claude cloud task instead of a Claude Code GitHub Action, so no API key is stored in GitHub |
@@ -136,7 +136,7 @@ Log the sorted request header **names**, never values, from assistant clients, t
 
 A `report/` Python package in this repo, run by `.github/workflows/daily-report.yml`.
 
-**Schedule:** `cron: '30 13 * * *'` UTC, which is 06:30 in winter and 07:30 in summer in Edmonton. GitHub may start scheduled runs late, by minutes to an hour. Plus `workflow_dispatch` for manual runs.
+The workflow checks for completed reporting days from 08:17 UTC, with retries throughout the day and manual dispatch.
 
 **Collectors.** Each returns `{ok, as_of, data, gaps}`. **A failing collector becomes a Watch action, never a zero.**
 
@@ -156,12 +156,11 @@ A `report/` Python package in this repo, run by `.github/workflows/daily-report.
 
 Renovate covers provider, chart and Terraform pins; the digest only counts its open PRs.
 
-**Storage:** each run commits `snapshots/YYYY-MM-DD.json` (normalized collector output, a few kB, no personal data) to an orphan branch `report-data`. This keeps GitHub traffic beyond its 14-day window and lets "since yesterday" survive a source outage. Long-range usage history stays in PostHog, within its plan's retention.
-
-**Behaviour:**
-- **Dry run:** `python -m report --dry-run` renders to `out/report.{html,txt,json}` and sends nothing. CI runs it against recorded fixtures and compares it with a golden output.
-- **Idempotency:** a send for a date that already has a snapshot is skipped unless the run passes `--resend`.
-- **Failure:** GitHub emails the owner when a scheduled run fails. GitHub also disables scheduled workflows after 60 days with no repository activity, so the snapshot commit keeps it active.
+A private archive stores daily snapshots and delivery receipts. The workflow
+checks for a receipt before collecting data, saves a pending message before
+sending and records the provider ID after acceptance. A dry run never sends.
+Monitor the public workflow for disabled schedules after long periods of
+[repository inactivity](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
 
 **Rendering:**
 - a 600 px single column with tables and inline CSS only, system fonts and no images; sparks are Unicode characters;
@@ -171,11 +170,9 @@ Renovate covers provider, chart and Terraform pins; the digest only counts its o
 
 ## 5. Delivery
 
-- `Eksplane <report@eksplane.xyz>` through Resend, sending from `send.eksplane.xyz`.
-- At GoDaddy: Resend's SPF and DKIM records. DMARC already exists (`p=quarantine`), so DKIM must pass before the first send. Point DMARC's `rua` to the owner.
-- The owner adds one Gmail filter, `from:report@eksplane.xyz` → Never send to spam, Categorize as Primary. That's the only reliable way to land in Primary.
-- No tracking pixel, no `List-Unsubscribe` header and a single recipient.
-- **Before the digest exists:** a PostHog dashboard "Eksplane daily" with a daily email subscription at 06:30 gives real numbers from the day PostHog is wired, with no custom code.
+Resend delivers to the owner using its built-in sender. A sending-only key
+lives in the restricted GitHub environment. The workflow publishes no report
+artifacts or issues. See [Adoption measurements](measurement.md) for retries.
 
 ## 6. The "reply go" loop
 

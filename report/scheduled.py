@@ -20,15 +20,17 @@ def due(archive, now, requested="", preview=False):
         raise ValueError("Select a completed reporting day")
     if preview:
         return day
-    # A delayed run may still owe yesterday's email. Finish a pending send
-    # before starting another, including across the date boundary.
-    pending = sorted((archive / "pending").glob("*.json"))
-    if pending:
-        return dt.date.fromisoformat(pending[0].stem)
-    path = archive / "snapshots" / f"{day}.json"
-    if path.exists() and json.loads(path.read_text()).get("sent"):
-        return None
-    return day
+    candidates = [day]
+    # Recover a missed day on a later check. A stale pending message must
+    # never block a newer report or override an explicit manual date.
+    start = archive / "email-start"
+    if not requested and start.exists() and day > dt.date.fromisoformat(start.read_text().strip()):
+        candidates.append(day - dt.timedelta(days=1))
+    for candidate in candidates:
+        path = archive / "snapshots" / f"{candidate}.json"
+        if not path.exists() or not json.loads(path.read_text()).get("sent"):
+            return candidate
+    return None
 
 
 def persist(archive, day):
