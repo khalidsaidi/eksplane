@@ -26,8 +26,15 @@ def run(lab):
     lab.run('bash', helper, 'copy', destination, '1.0.0', env=env)
     mixed = lab.run('bash', helper, 'copy', destination, '1.1.0', 'missing-version', env=env, check=False)
     response = json.loads(mixed.stdout)
-    lab.check('mixed artifact batch reports both success and failure', mixed.returncode != 0 and
-              '1.1.0' in response['successfulVersions'] and 'missing-version' in response['failedVersions'])
+    failed = response['failedVersions']
+    versions = client.list_package_versions(**dict(common, repository=destination))['versions']
+    lab.check('mixed artifact batch skips the entire copy when a version is missing',
+              mixed.returncode != 0 and not response['successfulVersions'] and
+              failed['1.1.0']['errorCode'] == 'SKIPPED' and
+              failed['missing-version']['errorCode'] == 'NOT_FOUND' and
+              {v['version'] for v in versions} == {'1.0.0'})
+    # Copy the valid version separately so deleting 1.0.0 must preserve it.
+    lab.run('bash', helper, 'copy', destination, '1.1.0', env=env)
     copied = client.get_package_version_asset(**dict(common, repository=destination),
                                               packageVersion='1.0.0', asset='payload.txt')['asset'].read()
     lab.check('artifact copy preserves bytes', copied == payload)

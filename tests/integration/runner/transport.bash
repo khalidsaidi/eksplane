@@ -3,7 +3,16 @@ export DOCKER_HOST=tcp://eksplane-builder:2375
 aws() {
   if [[ "$1 $2" == "eks update-kubeconfig" ]]; then
     export KUBECONFIG="$CODEBUILD_SRC_DIR/.eksplane-kubeconfig"
-    test -s "$KUBECONFIG"
+    test -s "$KUBECONFIG" || return 1
+    # The local agent starts its build before the lab can attach the container
+    # to Kind's network. Wait for Docker DNS before starting Helm.
+    local attempt
+    for attempt in {1..30}; do
+      getent hosts eksplane-lab-control-plane >/dev/null && return 0
+      sleep 1
+    done
+    echo "The build container cannot resolve the Kind control plane." >&2
+    return 1
   else
     command aws "$@"
   fi
