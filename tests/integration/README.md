@@ -199,6 +199,9 @@ the code and results:
   exercise the real authentication integration.
 - Native EBS uses loop devices created exclusively for the lab. The adapter
   exposes devices; the actual CSI driver formats, mounts and unmounts them.
+  The emulator rejects the driver's first [valid HVM device name](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/device_naming.html),
+  `/dev/xvdaa`. The gateway uses `/dev/xvdba` for that attachment in the emulator
+  and restores the requested name in the driver's EC2 responses and on the node.
   Pre-existing block-device nodes are removed from Kind's private `/dev` before
   the drivers start; the test adapter adds only its allocated devices.
 - Native EFS mounts a local NFS target. Static mount tests disable transport

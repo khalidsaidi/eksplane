@@ -24,6 +24,7 @@ def start_gateway(lab):
     policy_file = lab.private / 'managed-policy-attachments.json'
     managed_policies = json.loads(policy_file.read_text()) if policy_file.exists() else {}
     normalized = []
+    aliased_volumes = set()
     lab.started_projects = []
     lock = threading.Lock()
 
@@ -71,6 +72,13 @@ def start_gateway(lab):
                     subnet = lab.client('ec2').describe_subnets(SubnetIds=[subnet_id])['Subnets'][0]
                     fields['Placement.AvailabilityZone'] = [subnet['AvailabilityZone']]
                     body = urllib.parse.urlencode(fields, doseq=True).encode()
+            # The EBS CSI driver starts at /dev/xvdaa, a valid HVM device that
+            # the emulator rejects. Only the emulator sees the alternate name.
+            volume = fields.get('VolumeId', [''])[0]
+            alias = (action in ('AttachVolume', 'DetachVolume') and fields.get('Device') == ['/dev/xvdaa']
+                     and bool(volume) and hasattr(lab, 'block_attachment'))
+            if alias:
+                body = urllib.parse.urlencode(dict(fields, Device=['/dev/xvdba']), doseq=True).encode()
             if target == 'CodeBuild_20161006.DeleteProject':
                 data = json.loads(body)
                 name = data.get('name', '')
@@ -102,9 +110,23 @@ def start_gateway(lab):
             if target == 'CodeBuild_20161006.StartBuild' and status == 200:
                 lab.started_projects.append(json.loads(original)['projectName'])
             if service == 'ec2' and status == 200 and action in ['AttachVolume', 'DetachVolume']:
+                if alias:
+                    aliased_volumes.add(volume)
+                    record(action, normalization='CSI /dev/xvdaa mapped to emulator /dev/xvdba')
                 callback = getattr(lab, 'block_attachment', None)
                 if callback:
                     callback(action, {key: value[0] for key, value in fields.items()})
+            if (service == 'ec2' and status == 200 and aliased_volumes and b'/dev/xvdba' in payload and
+                    action in ('AttachVolume', 'DetachVolume', 'DescribeVolumes', 'DescribeInstances')):
+                xml = ET.fromstring(payload)
+                for item in [xml, *xml.findall('.//{*}item')]:
+                    identity = item.findtext('{*}volumeId') or item.findtext('{*}ebs/{*}volumeId')
+                    if identity in aliased_volumes:
+                        for tag in ('device', 'deviceName'):
+                            device = item.find('{*}' + tag)
+                            if device is not None and device.text == '/dev/xvdba':
+                                device.text = '/dev/xvdaa'
+                payload = ET.tostring(xml)
             if service == 'iam':
                 # The emulator's catalog omits some AWS managed policies. Attachments of
                 # such a policy to an existing role are kept here and read back unchanged.
