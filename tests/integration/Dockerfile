@@ -18,7 +18,7 @@ ARG KIND_VERSION=0.33.0
 # renovate: datasource=github-releases depName=kubernetes/kubernetes extractVersion=^v(?<version>.+)$
 ARG KUBECTL_VERSION=1.38.0
 # renovate: datasource=github-tags depName=aws/aws-cli
-ARG AWSCLI_VERSION=2.44.7
+ARG AWSCLI_VERSION=2.44.8
 # renovate: datasource=github-releases depName=aws/aws-emulator extractVersion=^v(?<version>.+)$
 ARG EMULATOR_VERSION=1.0.1371
 # renovate: datasource=github-releases depName=astral-sh/uv
