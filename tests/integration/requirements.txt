@@ -1,4 +1,4 @@
-boto3==1.45.7
+boto3==1.45.8
 python-hcl2==8.3.0
 PyYAML==6.0.5
 requests==2.34.2
