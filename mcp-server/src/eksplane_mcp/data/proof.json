@@ -101,7 +101,7 @@
  "tested": {
   "add_on_charts": {
    "aws-ebs-csi-driver": "2.70.0",
-   "aws-efs-csi-driver": "5.0.1",
+   "aws-efs-csi-driver": "5.0.2",
    "aws-for-fluent-bit": "0.2.1",
    "aws-load-balancer-controller": "3.8.0",
    "metrics-server": "3.14.0"
